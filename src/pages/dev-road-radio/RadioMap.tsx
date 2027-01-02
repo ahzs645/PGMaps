@@ -8,6 +8,7 @@ import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { featuresBounds } from '@/lib/featureBounds'
 import { districtSource, palette, pointSource, type Atlas, type RecordRow, type District, type Point } from './model'
 
+import { inks, layerNames, type Visibility, type Kind } from './layerModel'
 const province: [number, number, number, number] = [-139.1, 48.2, -114, 60.1]
 const radius = ['interpolate', ['linear'], ['zoom'], 3, 2.5, 6, 4, 9, 6.5]
 const colors = ['match', ['get', 'category'], ...Object.entries(palette).flat(), '#64748b']
@@ -32,6 +33,7 @@ type Props = {
   selected?: RecordRow
   shown: RecordRow[]
   observations: RecordRow[]
+  visible: Visibility
   personal: boolean
   choose: (r: RecordRow) => void
   chooseDistrict: (code: string) => void
@@ -44,6 +46,7 @@ export function RadioMap({
   selected,
   shown,
   observations,
+  visible,
   personal,
   choose,
   chooseDistrict,
@@ -62,7 +65,14 @@ export function RadioMap({
       renderWorldCopies={false}
       controls={WORKSPACE_MAP_CONTROLS}
       fallbackStyles={basemapStyles('none')}
-      attributionControl={{ compact: true, customAttribution: '© Province of British Columbia · ISED' }}
+      attributionControl={{
+        compact: true,
+        customAttribution:
+          '© Province of British Columbia · ISED' +
+          (visible.km && !personal
+            ? ' · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
+            : ''),
+      }}
     >
       <Camera focus={focus} />
       {children}
@@ -85,7 +95,7 @@ export function RadioMap({
         sourceKey="road-radio-labels"
         layerOrder={2}
         data={points}
-        visible={!personal}
+        visible={!personal && visible.labels}
         pickPriority={2}
         color={colors}
         radius={radius}
@@ -133,7 +143,7 @@ export function RadioMap({
         }}
       />
       <MapPolygonLabels
-        items={shown}
+        items={personal || visible.labels ? shown : []}
         minZoom={7}
         getId={(r) => r.id}
         getLabel={(r) =>
@@ -142,17 +152,26 @@ export function RadioMap({
         getAnchor={(r) => r.point ?? null}
         className="-translate-y-4"
       />
-      <MapLegendPanel title={personal ? 'Personal notes' : 'Planning map labels'} collapsible defaultCollapsed="mobile">
+      <MapLegendPanel title={personal ? 'Personal notes' : 'Planning layers'} collapsible defaultCollapsed="mobile">
         {personal ? (
           <LegendItem color={palette['Personal note']} label="Unverified observation" />
         ) : (
           <>
-            <LegendItem color={palette.Road} label="Road or stretch" />
-            <LegendItem color={palette.Area} label="Area or location" />
+            {(Object.keys(visible) as Kind[])
+              .filter((k) => k !== 'labels' && visible[k])
+              .map((k) => (
+                <LegendItem key={k} color={inks[k]} label={layerNames[k]} />
+              ))}
+            {visible.labels && (
+              <>
+                <LegendItem color={palette.Road} label="Road or stretch" />
+                <LegendItem color={palette.Area} label="Area or location" />
+              </>
+            )}
             <LegendItem color={palette.Conflict} label="Source conflict" />
             <LegendItem color={palette.Proposed} label="Proposed" />
             <MapLegendNote>
-              Dots locate printed text only. Lines outline administrative districts. Follow posted signs.
+              Teal district outlines are administrative. Traced shapes are candidates. Follow posted signs.
             </MapLegendNote>
           </>
         )}

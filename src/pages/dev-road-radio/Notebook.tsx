@@ -11,7 +11,9 @@ import { downloadText } from '@/lib/download'
 import { localDayOf } from '@/lib/localDay'
 import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
 import { asRow, mergeNotes, notebookKey, readNotes, type Atlas, type Note, type RecordRow } from './model'
-import { importNotesAtom } from './state/web'
+import { thumbnail } from './local'
+import type { Supplements } from './layerModel'
+import { importNotesAtom, readLocalAtom } from './state/web'
 
 export function loadBook(atlas: Atlas) {
   try {
@@ -23,6 +25,7 @@ export function loadBook(atlas: Atlas) {
 }
 type Props = {
   atlas: Atlas
+  extra?: Supplements
   book: ReturnType<typeof loadBook>
   setBook: (value: ReturnType<typeof loadBook>) => void
   district: string
@@ -30,18 +33,21 @@ type Props = {
   choose: (row?: RecordRow) => void
 }
 
-export function Notebook({ atlas, book, setBook, district, selected, choose }: Props) {
+export function Notebook({ atlas, extra, book, setBook, district, selected, choose }: Props) {
   const { notes } = book
   const [editing, setEditing] = useState<Note | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState('')
+  const read = useAtomSet(readLocalAtom, { mode: 'promise' })
   const open = useAtomSet(importNotesAtom, { mode: 'promise' })
   const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'Could not read or save these notes.')
   function commit(next: Note[], current?: Note) {
     if (book.raw === undefined || localStorage.getItem(notebookKey) !== book.raw)
       throw Error('The notebook changed or is unreadable. Reload this page before saving.')
     const raw = JSON.stringify({ version: 1, notes: next })
+    if (new Blob([raw]).size > 4_900_000)
+      throw Error('Notebook full. Export a backup and remove older photos before saving.')
     localStorage.setItem(notebookKey, raw)
     keepStoragePersistent()
     setBook({ notes: next, raw })
@@ -54,8 +60,8 @@ export function Notebook({ atlas, book, setBook, district, selected, choose }: P
     <>
       <SidebarSection title="My observations" subtitle={notes.length + ' saved in this browser'} className="space-y-3">
         <p>
-          These unverified notes stay on this device and appear only on this tab. Export a backup to keep or transfer
-          them. Published records stay separate.
+          Notes and photos stay on this device. You can also show them in Layers. Backups include photos and
+          coordinates.
         </p>
         {book.raw === undefined && (
           <InlineAlert tone="warning">
@@ -76,6 +82,7 @@ export function Notebook({ atlas, book, setBook, district, selected, choose }: P
                   channel: '',
                   date: localDayOf(),
                   note: '',
+                  time: new Date().toTimeString().slice(0, 5),
                 })
               }
             >
@@ -118,6 +125,12 @@ export function Notebook({ atlas, book, setBook, district, selected, choose }: P
                         name: data.get('road'),
                         date: data.get('day'),
                         note: data.get('note'),
+                        finding: editing.finding ?? 'Unverified',
+                        time: data.get('time') || undefined,
+                        sign: editing.sign || undefined,
+                        photo: editing.photo,
+                        fromKm: data.get('fromKm') ? Number(data.get('fromKm')) : undefined,
+                        toKm: data.get('toKm') ? Number(data.get('toKm')) : undefined,
                         district: editing.district,
                         channel: editing.channel,
                         ...(longitude ? { point: [Number(longitude), Number(latitude)] } : {}),
@@ -198,6 +211,85 @@ export function Notebook({ atlas, book, setBook, district, selected, choose }: P
                 rows={3}
               />
             </FormField>
+            <div className="grid grid-cols-2 gap-2">
+              <FormField label="Local time" htmlFor="rr-time">
+                <input className={FORM_INPUT_CLASS} type="time" name="time" id="rr-time" defaultValue={editing.time} />
+              </FormField>
+              <SelectField
+                label="Field finding"
+                value={editing.finding ?? 'Unverified'}
+                onChange={(e) => setEditing({ ...editing, finding: e.target.value as Note['finding'] })}
+              >
+                {[
+                  'Unverified',
+                  'Matches map',
+                  'Different channel',
+                  'Missing sign',
+                  'Gate or closure',
+                  'Deactivated',
+                  'Overgrown',
+                ].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </SelectField>
+              {(['fromKm', 'toKm'] as const).map((name, i) => (
+                <FormField key={name} label={i ? 'End km' : 'Start km'} htmlFor={'rr-' + name}>
+                  <input
+                    className={FORM_INPUT_CLASS}
+                    name={name}
+                    type="number"
+                    id={'rr-' + name}
+                    step="any"
+                    min="0"
+                    max="9999"
+                    defaultValue={editing[name]}
+                  />
+                </FormField>
+              ))}
+            </div>
+            <SelectField
+              label="Radio sign or PofBC reference"
+              value={editing.sign ?? ''}
+              onChange={(e) => setEditing({ ...editing, sign: e.target.value })}
+            >
+              <option value="">No sign recorded</option>
+              <option value="other">Other radio sign</option>
+              {extra?.references.signs.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.road} · {s.panel}
+                </option>
+              ))}
+            </SelectField>
+            {editing.photo ? (
+              <>
+                <img className="max-h-48 rounded" src={editing.photo} alt="Saved observation" />
+                <TextButton onClick={() => setEditing({ ...editing, photo: undefined })}>Remove photo</TextButton>
+              </>
+            ) : (
+              <FileDropField
+                label="Optional photograph"
+                filesLabel="Attach photo"
+                dropHint="JPEG or PNG up to 12 MB"
+                multiple={false}
+                accept="image/png,image/jpeg"
+                disabled={busy}
+                onError={failed}
+                onFiles={async (picked) => {
+                  const file = picked[0]?.file
+                  if (!file || file.size > 12000000) return failed(Error('Choose one photo up to 12 MB.'))
+                  setBusy(true)
+                  try {
+                    const photo = await thumbnail(await read(file))
+                    setEditing((previous) => (previous?.id === editing.id ? { ...previous, photo } : previous))
+                    setError('')
+                  } catch (err) {
+                    failed(err)
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+              />
+            )}
             <p>Optional map point in decimal degrees. Use the location of your observation.</p>
             <div className="grid grid-cols-2 gap-2">
               {['Longitude', 'Latitude'].map((name, i) => (
@@ -215,7 +307,7 @@ export function Notebook({ atlas, book, setBook, district, selected, choose }: P
               ))}
             </div>
             <div className="flex gap-3">
-              <Button type="submit" size="sm">
+              <Button type="submit" size="sm" disabled={busy}>
                 Save observation
               </Button>
               <TextButton
@@ -273,6 +365,17 @@ export function Notebook({ atlas, book, setBook, district, selected, choose }: P
             {n.id === selected?.id && (
               <div className="space-y-2 px-4 pb-3">
                 <p className="break-words">{n.note}</p>
+                <p>
+                  {[
+                    n.time,
+                    n.finding,
+                    n.fromKm != null ? 'Km ' + n.fromKm + (n.toKm != null ? '–' + n.toKm : '') : '',
+                    n.sign,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {n.photo && <img className="max-h-60 rounded" src={n.photo} alt={n.name + ' field photo'} />}
                 {n.point && <p>{n.point.join(', ')}</p>}
                 {!editing && !busy && (
                   <div className="flex gap-4">

@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BookOpen, MapPinned, NotebookPen, Radio, RadioTower } from 'lucide-react'
+import { BookOpen, Layers, MapPinned, NotebookPen, Radio, RadioTower } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -17,11 +17,14 @@ import { Explore } from './dev-road-radio/Explore'
 import { Channels, Guide } from './dev-road-radio/Guide'
 import { Notebook, loadBook } from './dev-road-radio/Notebook'
 import { RadioMap, type Focus } from './dev-road-radio/RadioMap'
+import { LayersPanel, useLayers } from './dev-road-radio/Layers'
+import { Overlays } from './dev-road-radio/Overlays'
 import { tableSource } from './dev-road-radio/tables'
 
 const title = 'Resource road radio'
 const tabs = [
   { value: 'explore', label: 'Explore', icon: MapPinned },
+  { value: 'layers', label: 'Layers', icon: Layers },
   { value: 'channels', label: 'Channels', icon: RadioTower },
   { value: 'guide', label: 'Guide', icon: BookOpen },
   { value: 'notes', label: 'My notes', icon: NotebookPen },
@@ -69,7 +72,9 @@ function RadioPage({ atlas }: { atlas: Atlas }) {
     const accept = matches(atlas, f)
     return { names: atlas.entries.filter(accept), labels: atlas.labels.filter(accept) }
   }, [atlas, f])
+  const overlays = useLayers(atlas, f, labels, book.notes)
   function change(next: Filters) {
+    overlays.pick('')
     select(undefined)
     if (next.district !== f.district || next.sheet !== f.sheet || next === all) setFocus(startingFocus(atlas, next))
     if (next.q === f.q) scrollUp()
@@ -139,10 +144,18 @@ function RadioPage({ atlas }: { atlas: Atlas }) {
         >
           <div ref={top} className="px-3 pt-3">
             <InlineAlert tone="warning">
-              <strong>Follow posted signs.</strong> Planning maps can be out of date. Atlas dots mark printed text only.
+              <strong>Follow posted signs.</strong> Planning maps can be out of date. Printed labels locate text only.
             </InlineAlert>
           </div>
           {tab === 'explore' && <Explore {...{ atlas, labels, names, f, change, choose, selected, mode, setMode }} />}
+          {tab === 'layers' && (
+            <LayersPanel
+              {...{ atlas, change, f, choose }}
+              state={overlays}
+              zoom={(point) => setFocus({ areas: [], point })}
+              edit={() => switchTab('notes')}
+            />
+          )}
           {tab === 'channels' && (
             <Channels
               atlas={atlas}
@@ -163,7 +176,9 @@ function RadioPage({ atlas }: { atlas: Atlas }) {
               }}
             />
           )}
-          {personal && <Notebook {...{ atlas, book, setBook, selected, choose }} district={f.district} />}
+          {personal && (
+            <Notebook extra={overlays.extra} {...{ atlas, book, setBook, selected, choose }} district={f.district} />
+          )}
         </MapSidebarShell>
       }
     >
@@ -171,6 +186,7 @@ function RadioPage({ atlas }: { atlas: Atlas }) {
         {...{ atlas, personal, focus, choose, selected, observations }}
         district={personal ? '' : f.district}
         shown={personal ? observations : labels}
+        visible={overlays.visible}
         chooseDistrict={(district) => {
           switchTab('explore')
           change({ ...f, district, sheet: '' })
@@ -178,6 +194,21 @@ function RadioPage({ atlas }: { atlas: Atlas }) {
         }}
       >
         <MapTableBridge table={table} />
+        {!personal && (
+          <Overlays
+            state={overlays}
+            inspect={(id) => {
+              const note = observations.find((n) => n.id === id)
+              if (note) {
+                choose(note)
+                return
+              }
+              switchTab('layers')
+              overlays.pick(id)
+              scrollUp()
+            }}
+          />
+        )}
       </RadioMap>
     </MapSectionLayout>
   )

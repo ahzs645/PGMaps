@@ -26,3 +26,31 @@ export const importNotesAtom = toolRuntime
     }),
   )
   .pipe(Atom.keepAlive, Atom.withLabel('road-radio:import-notes'))
+
+import { dataUrl } from '@/lib/dataUrl'
+import { supplements } from '../layerModel'
+
+export const supplementsAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise(async (signal) => {
+        const [coverage, markers, references] = await Promise.all(
+          ['coverage', 'kilometres', 'references'].map((name) =>
+            files.json(dataUrl('road-radio', name + '.json'), signal),
+          ),
+        )
+        return supplements.parse({ coverage, markers, references })
+      })
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('road-radio:supplements'))
+
+export const readLocalAtom = toolRuntime
+  .fn((file: LocalFile) =>
+    Effect.gen(function* () {
+      const files = yield* LocalFiles
+      return yield* files.bytes(file)
+    }),
+  )
+  .pipe(Atom.withLabel('road-radio:read-local'))

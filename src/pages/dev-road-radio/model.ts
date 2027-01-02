@@ -281,6 +281,33 @@ const note = z
     district: str,
     date: z.iso.date(),
     note: z.string().trim().min(1).max(500),
+    time: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional(),
+    finding: z
+      .enum([
+        'Unverified',
+        'Matches map',
+        'Different channel',
+        'Missing sign',
+        'Gate or closure',
+        'Deactivated',
+        'Overgrown',
+      ])
+      .optional(),
+    sign: z
+      .string()
+      .regex(/^[a-z0-9-]+(\/[a-z0-9-]+)?$/)
+      .max(100)
+      .optional(),
+    photo: z
+      .string()
+      .max(180000)
+      .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/)
+      .optional(),
+    fromKm: z.number().min(0).max(9999).optional(),
+    toKm: z.number().min(0).max(9999).optional(),
     point: z.tuple([z.number().min(-140).max(-113), z.number().min(47).max(61)]).optional(),
   })
   .strict()
@@ -296,6 +323,8 @@ export function readNotes(raw: unknown, atlas: Atlas): Note[] {
   for (const n of notes)
     if (!atlas.districts.has(n.district) || !atlas.channels.has(n.channel) || !n.channel.startsWith('RR-'))
       throw Error('Choose a listed district and RR channel.')
+  if (notes.some((n) => n.toKm != null && (n.fromKm == null || n.fromKm > n.toKm)))
+    throw Error('Start kilometre must be at or before the end.')
   indexBy(notes, (n) => n.id)
   return notes
 }
