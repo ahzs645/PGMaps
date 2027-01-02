@@ -93,7 +93,7 @@ export interface LibraryPhoto {
   spot?: { lng: number; lat: number }
   /** Somebody looked, and it does not show where on campus it was taken. A place that it is given later counts. */
   cannotPlace?: true
-  /** How its place was found, in words. */
+  /** How its place was found, in words. For one that cannot be placed, why not. */
   how?: string
   check?: PhotoCheck
   /** What was paired with the model, so a match can be done again. */
@@ -117,6 +117,9 @@ export const BY_HAND = 'Placed by hand'
 export const PUT_BACK = 'Put back as it was'
 /** `how` for one of a walk that was set between the placed photos taken just before and after it, at a standing person's height. */
 export const BETWEEN = 'Set between the photos taken just before and after it'
+/** Why nobody can say where a photo was taken. */
+export const whyNoPlace = ({ how }: LibraryPhoto) => how ?? 'Said by hand, without a reason.'
+
 export type PhotoState = PhotoCheck | 'phone' | 'area' | 'none' | 'cannot'
 export function stateOf({ camera, spot, check, how, cannotPlace }: LibraryPhoto): PhotoState {
   if (!camera) return spot ? 'area' : cannotPlace ? 'cannot' : 'none'

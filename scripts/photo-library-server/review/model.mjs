@@ -10,10 +10,14 @@
  *   pictures/      the photos, 480 pixels, as the server keeps them. Not with `--no-pictures`: link the folder of another run there
  *
  * `outdoors` is the closed buildings with what `outside/` adds. Its parts are named after what `outside/` calls them,
- * the residences and the power plant too. The ground, trees and lamps are not in it.
+ * the residences and the power plant too. The ground, trees and lamps are not in it. `14-1`, `14-2` and `14-3` are the
+ * levels of the Northern Sport Centre, and `11-1` and `11-2` those of the lab, in the same metres.
  *
  * With `--cameras <file>`, a file as `photo-corrections move` takes, it writes only `moved.json` into that folder: those photos as they
  * would stand after the move, for `look.py … --cameras <folder>/moved.json`.
+ *
+ * For `place.py`, which finds a photo that has no camera: `--full id,…` also fetches these photos in full into `full/`, and `--solved` turns
+ * what `place.py` worked out into `solved-moves.json`, as `photo-corrections move` takes it. Each needs its `text` before it is sent.
  *
  * The model is the one of this checkout, edits and all. It reads from the photo server and never writes to it.
  */
@@ -44,6 +48,8 @@ const { values, positionals } = parseArgs({
     floor: { type: 'string', default: '1' },
     photos: { type: 'string' },
     cameras: { type: 'string' },
+    full: { type: 'string' },
+    solved: { type: 'boolean', default: false },
     'no-pictures': { type: 'boolean', default: false },
   },
 })
@@ -86,7 +92,19 @@ try {
   const zero = storeys.zeroOf('1')
 
   const { photos } = await (await ask('records')).json()
-  if (values.cameras) {
+  if (values.solved) {
+    const ENDS = '.solved.json'
+    const answers = readdirSync(path.join(folder, 'full')).filter((name) => name.endsWith(ENDS))
+    const solved = Object.fromEntries(
+      answers.map((name) => [
+        name.slice(0, -ENDS.length),
+        JSON.parse(readFileSync(path.join(folder, 'full', name), 'utf8')),
+      ]),
+    )
+    const moves = await movesOf(solved, photos, load, frames, zero)
+    await writeFile(path.join(folder, 'solved-moves.json'), JSON.stringify(moves, null, 1))
+    console.log(`${moves.length} cameras in solved-moves.json`)
+  } else if (values.cameras) {
     const moves = new Map(JSON.parse(readFileSync(values.cameras, 'utf8')).map((move) => [move.id, move]))
     const list = photos.flatMap((photo) => {
       const move = moves.get(photo.id)
@@ -106,8 +124,11 @@ try {
     await writeFile(path.join(folder, 'cameras.json'), JSON.stringify(await camerasOf(list, load, frames, zero)))
     console.log(`${list.length} photos`)
     await Promise.all([
-      ...floors.map((floor) => (floor === 'outdoors' ? outdoors(load) : model(floor, load, frames, zero))),
+      ...floors.map((floor) =>
+        floor === 'outdoors' ? outdoors(load, frames, zero) : model(floor, load, frames, zero),
+      ),
       ...(values['no-pictures'] ? [] : [pictures(list)]),
+      ...(values.full ? [inFull(values.full.split(','), photos)] : []),
     ])
   }
 } finally {
@@ -139,14 +160,68 @@ async function camerasOf(list, load, frames, zero) {
   )
 }
 
-async function model(floor, load, frames, zero) {
-  const [areas, toolkit, materials, closedBuildings, walking, indoors, { palette }] = await Promise.all(
-    ['roomAreas.ts', '/packages/geo-toolkit/src/indoor/index.ts', 'buildingMaterials.ts', 'closedBuildings.ts', 'walking.ts', 'walk/indoors.ts', 'indoorPalette.ts'].map(load), // prettier-ignore
-  )
+/** The same way back: the longitude, latitude and angles of cameras that are known in the drawing's metres. */
+async function movesOf(solved, photos, load, frames, zero) {
+  const degrees = (radians) => (radians * 180) / Math.PI
+  const anglesOf = ([right, , ahead]) => {
+    const bearing = Math.atan2(ahead[0], -ahead[2])
+    const level = [Math.cos(bearing), 0, Math.sin(bearing)]
+    const over = [0, 1, 2].map((i) => level[(i + 1) % 3] * ahead[(i + 2) % 3] - level[(i + 2) % 3] * ahead[(i + 1) % 3])
+    // The rows of `M` have a fourth number, which is not part of the direction.
+    const dot = (a, b) => b.reduce((sum, n, i) => sum + n * a[i], 0)
+    return [bearing, Math.asin(ahead[1]), Math.atan2(dot(right, over), dot(right, level))].map(degrees)
+  }
+  const eyeOf = (M) => [0, 1, 2].map((i) => -M.reduce((sum, row) => sum + row[i] * row[3], 0))
+  const moves = []
+  for (const [id, { eye, turn, hfov, level, mirrored }] of Object.entries(solved)) {
+    const photo = photos.find((one) => one.id === id)
+    if (!photo || mirrored) {
+      console.log(`Left out: ${id}, ${photo ? 'a mirrored picture' : 'not in the library'}`)
+      continue
+    }
+    const [bearing, pitch, roll] = anglesOf(turn)
+    const camera = { lng: -122.8138, lat: 53.8925, altitudeMeters: zero, bearing, pitch, roll, hfov }
+    // The page's own arithmetic says where such a camera stands; what is missing is put right until nothing is.
+    for (let round = 0; round < 6; round++) {
+      const { M } = (await camerasOf([{ ...photo, camera }], load, frames, zero))[id]
+      const [at, [b, p, r]] = [eyeOf(M), anglesOf(M)]
+      const [x, up, z] = eye.map((n, i) => n - at[i])
+      const [[ox, oz], [tx, tz]] = [[0, 0], [x, z]].map((spot) => frames.campusSpot('main', spot)) // prettier-ignore
+      camera.lng += (tx - ox) / (111_320 * Math.cos((camera.lat * Math.PI) / 180))
+      camera.lat -= (tz - oz) / 111_320
+      camera.altitudeMeters += up
+      camera.bearing += ((bearing - b + 540) % 360) - 180
+      camera.pitch += pitch - p
+      camera.roll += roll - r
+      if (round === 5 && !(Math.hypot(x, up, z) < 0.05)) throw Error(`${id}: ${Math.hypot(x, up, z).toFixed(2)} m off`)
+    }
+    camera.bearing = (camera.bearing + 360) % 360
+    const short = (n, to) => Number(n.toFixed(to))
+    for (const [key, n] of Object.entries(camera)) camera[key] = short(n, key === 'lng' || key === 'lat' ? 7 : 2)
+    moves.push({ id, name: photo.name, camera, level, how: 'Points paired with the model', text: '' })
+  }
+  return moves
+}
+
+/** Photos as they were put in the library, for `place.py`. */
+async function inFull(starts, photos) {
+  await mkdir(path.join(folder, 'full'), { recursive: true })
+  for (const start of starts) {
+    const found = photos.filter(({ id, name }) => id.startsWith(start) || name === start)
+    if (found.length !== 1) throw Error(`${found.length || 'No'} photos are ${start}.`)
+    const [{ id, name, width, height }] = found
+    await writeFile(path.join(folder, 'full', id), Buffer.from(await (await ask(`files/${id}`)).arrayBuffer()))
+    await writeFile(path.join(folder, 'full', `${id}.json`), JSON.stringify({ name, width, height }))
+    console.log(`${id.slice(0, 8)} ${name}`)
+  }
+}
+
+/** The floors of the main buildings as the page loads them. */
+function mainFloors(areas, toolkit) {
   const tiles = unzipSync(new Uint8Array(readFileSync(path.join(REPOSITORY, 'scripts/indoor-maps/visitor.zip'))), {
     filter: ({ name }) => /^assets\/[1-4B]-.*\.bin$/.test(name),
   })
-  const drawings = Object.fromEntries(
+  return Object.fromEntries(
     ['B', '1', '2', '3', '4'].map((name) => {
       const tile = tiles[Object.keys(tiles).find((entry) => entry.startsWith(`assets/${name}-`))]
       const details = areas.readDetails(
@@ -156,10 +231,23 @@ async function model(floor, load, frames, zero) {
       return [name, { ...toolkit.decodeOpenIndoorDrawing(gunzipSync(tile)), details }]
     }),
   )
-  const doors = closedBuildings.floorDoors(
-    walking.createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json')),
-  )
-  const closed = closedBuildings.closedFaces(doors, materials)
+}
+/** The levels of the Northern Sport Centre (14-1 to 14-3) and the Forestry Laboratory (11-1, 11-2). */
+function facilityLevels({ readFacilityFloors }) {
+  const { buildings } = readFacilityFloors(json('facility-cells.json'))
+  return Object.fromEntries(buildings.flatMap(({ floors: all }) => all.map((level) => [level.id, level])))
+}
+
+async function model(floor, load, frames, zero) {
+  const [areas, toolkit, materials, closedBuildings, walking, indoors, visitorFloors, { palette }, { venueOf }] =
+    await Promise.all(
+      ['roomAreas.ts', '/packages/geo-toolkit/src/indoor/index.ts', 'buildingMaterials.ts', 'closedBuildings.ts', 'walking.ts', 'walk/indoors.ts', 'visitorFloors.ts', 'indoorPalette.ts', 'mapFloors.ts'].map(load), // prettier-ignore
+    )
+  const network = walking.createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json'))
+  const doors = closedBuildings.floorDoors(network)
+  const venue = venueOf(floor)
+  const drawings = venue === 'main' ? mainFloors(areas, toolkit) : facilityLevels(visitorFloors)
+  const closed = closedBuildings.closedFaces(doors, materials, venue)
   const parts = indoors.indoorParts({
     ...{ floor, drawings, closed, doors: JSON.parse(doors), inner: json('room-windows.json') },
   })
@@ -180,26 +268,42 @@ async function model(floor, load, frames, zero) {
   await keep(floor, at, colours, facts)
 }
 
-async function outdoors(load) {
-  const [closedBuildings, materials, walking, outside] = await Promise.all(
-    ['closedBuildings.ts', 'buildingMaterials.ts', 'walking.ts', 'outside.ts'].map(load),
+async function outdoors(load, frames, zero) {
+  const [closedBuildings, materials, walking, outside, { storeyElevation }] = await Promise.all(
+    ['closedBuildings.ts', 'buildingMaterials.ts', 'walking.ts', 'outside.ts', 'mapFloors.ts'].map(load),
   )
   const doors = closedBuildings.closedDoors(
     walking.createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json')),
   )
-  const { positions, indices, material, own } = closedBuildings.closedFaces(doors, materials, 'main')
-  const names = ['the drawing', 'outside/']
+  const names = ['the drawing', 'outside/', 'Enhanced Forestry Laboratory', 'Northern Sport Centre']
   const [at, colours, facts] = [[], [], { part: [], material: [], names, materials: [] }]
-  const put = (corners, name, part) => {
+  const put = (corners, name, part, own = materials.materialColour(name, false)) => {
     if (!facts.materials.includes(name)) facts.materials.push(name)
     at.push(...corners.flat())
-    colours.push(...materials.materialColour(name, false))
+    colours.push(...own)
     facts.part.push(part)
     facts.material.push(facts.materials.indexOf(name))
   }
-  for (let i = 0; i < indices.length; i += 3) {
-    const corners = [...indices.slice(i, i + 3)].map((k) => [...positions.slice(k * 3, k * 3 + 3)])
-    put(corners, material(indices[i]), indices[i] >= (own?.first ?? Infinity) ? 1 : 0)
+  // The laboratory and the Sport Centre are drawn in metres of their own, over their lowest floor.
+  for (const [venue, name] of [
+    ['main', 0],
+    ['11', 2],
+    ['14', 3],
+  ]) {
+    // prettier-ignore
+    const { positions, indices, colors, material, own } = closedBuildings.closedFaces(doors, materials, venue)
+    const up = venue === 'main' ? 0 : storeyElevation(`${venue}-1`) - zero
+    for (let i = 0; i < indices.length; i += 3) {
+      const corners = [...indices.slice(i, i + 3)].map((k) => {
+        const [x, h, z] = positions.slice(k * 3, k * 3 + 3)
+        const [east, south] = venue === 'main' ? [x, z] : frames.drawnSpot('main', frames.campusSpot(venue, [x, z]))
+        return [east, h + up, south]
+      })
+      // The floors of these two, which show from nowhere outdoors, have a colour and no material.
+      const of = material(indices[i])
+      const tint = of ? undefined : [0, 1, 2].map((k) => colors[indices[i] * 3 + k] / 255)
+      put(corners, of || 'floor', indices[i] >= (own?.first ?? Infinity) ? 1 : name, tint)
+    }
   }
   // What stands by itself on the site.
   for (const name of readdirSync(path.join(REPOSITORY, PAGE, 'outside'))) {

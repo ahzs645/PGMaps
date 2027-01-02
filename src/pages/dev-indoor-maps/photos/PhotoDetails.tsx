@@ -22,7 +22,7 @@ import type { Alike } from './alike'
 import { FindAlike } from './FindAlike'
 import type { BesidePlace } from './BesideModel'
 import { FixForm } from './FixForm'
-import { compass, compassOf, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
+import { compass, compassOf, standAt, stateOf, states, whyNoPlace, type LibraryPhoto, type PhotoLevel } from './library'
 import { PhotoThings } from './PhotoThings'
 import { PhotoWords } from './PhotoWords'
 import type { Thing } from './things'
@@ -164,6 +164,7 @@ export function PhotoDetails({
             photo.time ? { label: 'Taken at', value: photo.time.slice(0, 19).replace('T', ' ') } : null,
             { label: 'Place', value: states[state] },
             photo.how && (camera || photo.spot) ? { label: 'Found by', value: photo.how } : null,
+            state === 'cannot' ? { label: 'Why', value: whyNoPlace(photo) } : null,
             camera
               ? {
                   label: photo.pano ? 'Middle of the picture' : 'Looks',

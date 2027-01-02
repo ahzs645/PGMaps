@@ -64,6 +64,7 @@ import {
   type PhotoCamera,
   type PhotoLevel,
 } from '../library'
+import { NoPlaceReason } from '../NoPlaceReason'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
 import { PlaceForm } from '../PlaceForm'
@@ -703,6 +704,11 @@ function Desk({
           place:
             photo && answer ? (
               <>
+                {photo.cannotPlace && !photo.camera && !photo.spot && (
+                  <SidebarSection>
+                    <NoPlaceReason photo={photo} />
+                  </SidebarSection>
+                )}
                 {editing || checked || placing.answers.has(photo.id) ? (
                   <PlaceForm
                     id={form}

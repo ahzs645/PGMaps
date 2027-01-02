@@ -89,6 +89,10 @@ Cameras you found for photos that nobody asked about go in one file, `[{ "id", "
 npm run photo-corrections -- move <cameras.json> [--go]
 ```
 
+A photo with no place can have `spot: { lng, lat }` in place of the camera, where you know the hall but not the spot, or `cannotPlace: true`, where
+it shows nothing to place it by. `text` then says why in words a person can check ("a plain white wall behind two people"), because the page shows it beside
+the photo (**No place → Cannot be placed**). Use it only after somebody looked at the photo at full size. Never on one that a person gave a dot.
+
 They show under **What the agent did**, each with how it stood before. First hold the same file against the model with `check <folder> --cameras
 <cameras.json>`, and the photos as they stand with `check`: move only those whose lines fit better than before, and look at their pictures.
 
