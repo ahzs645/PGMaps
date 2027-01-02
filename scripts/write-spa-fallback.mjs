@@ -88,6 +88,7 @@ const spaRoutes = [
     'timber-sales',
     'avast-volume',
     'bcts-sales',
+    'road-radio',
     'drought-risk',
     'road-restoration',
     'thlb-impact',
