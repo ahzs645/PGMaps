@@ -46,6 +46,7 @@ jobs:
       - name: Check studio interactions
         run: |
           npx vite preview --host 127.0.0.1 --port 42173 --strictPort > urban-vite.log 2>&1 &
+          curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:42173/
           PGMAPS_E2E_BASE_URL=http://127.0.0.1:42173 npx playwright test tests/e2e/urban-studio.spec.ts --workers=1
       - uses: actions/upload-artifact@v4
         if: always()
