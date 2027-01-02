@@ -19,10 +19,19 @@ const fields = [
 
 it('lists the models it found, and passes on only what someone changes', () => {
   let options: FileOptions = { normalized: false }
+  const report = vi.fn((next: FileOptions) => void (options = next))
   function Dialog() {
-    const [value, change] = useState(options)
-    options = value
-    return <FileFields fields={fields} options={value} onChange={change} />
+    const [value, change] = useState<FileOptions>({ normalized: false })
+    return (
+      <FileFields
+        fields={fields}
+        options={value}
+        onChange={(next) => {
+          change(next)
+          report(next)
+        }}
+      />
+    )
   }
   let ui!: ReactTestRenderer
   act(() => void (ui = create(<Dialog />)))
@@ -35,7 +44,7 @@ it('lists the models it found, and passes on only what someone changes', () => {
   ])
   expect(text()).toContain('label, Curvature')
   // Untouched, the reader decides by the same names.
-  expect(options).toEqual({ normalized: false })
+  expect(report).not.toHaveBeenCalled()
 
   act(() => boxes()[1].onCheckedChange(false))
   expect(options.segments).toEqual([35])

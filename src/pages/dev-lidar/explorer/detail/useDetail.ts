@@ -4,6 +4,7 @@ import type { ReadonlyRef } from '@/lib/readonlyRef'
 import { boundaryOutlines } from '../boundaries/geometry'
 import type { Cloud } from '../cloud'
 import { detailSource } from '../local/detail/source'
+import { withTrees } from '../split/found'
 import type { SceneController } from '../useScene'
 import { nodeChannel, tileMaker, type Choice, type DetailPick, type Look } from './tiles'
 import { childrenOf, chooseNodes, clippedAway } from './viewNodes'
@@ -42,8 +43,9 @@ export function keep(
 
 /** The returns of an opened file that the overview leaves out, read for the part of the plot in view. */
 export function useDetail(c: SceneController, scene: ReadonlyRef<PointSceneHandle>, place: unknown) {
-  const { cloud, s, camera, pointsShown, channel, pointRange, boundary } = c
-  const source = detailSource(cloud)
+  const { cloud, opened, trees, s, camera, pointsShown, channel, pointRange, boundary } = c
+  const { split } = trees
+  const source = detailSource(opened)
   const nodes = source?.nodes
   const tree = useMemo(() => {
     if (!nodes) return null
@@ -133,11 +135,12 @@ export function useDetail(c: SceneController, scene: ReadonlyRef<PointSceneHandl
     () =>
       limit && tree
         ? wanted.flatMap((node) => {
-            const piece = loaded.get(node)
+            const read = loaded.get(node)
+            const piece = read && withTrees(read, split)
             return piece ? [{ node, piece, tile: make(piece, choice, look, tree.starts[node]) }] : []
           })
         : nothing,
-    [limit, tree, wanted, loaded, make, choice, look],
+    [limit, tree, wanted, loaded, split, make, choice, look],
   )
   const tiles = useMemo(() => drawn.map(({ tile }) => tile).filter((tile) => tile.rows.length), [drawn])
   return {

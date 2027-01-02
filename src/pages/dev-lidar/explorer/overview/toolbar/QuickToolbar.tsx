@@ -1,4 +1,4 @@
-import { Box, MapPin, Palette, Ruler, ScanLine, Spline, Wrench } from 'lucide-react'
+import { Box, MapPin, Palette, Ruler, ScanLine, Spline, Trees, Wrench } from 'lucide-react'
 import type { ActionMenuItem } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -94,6 +94,7 @@ function ToolsMenu({
   const items: ActionMenuItem[] = [
     card('measure', 'Measure', Ruler, 'D'),
     card('clip', 'Clip box', Box, 'B'),
+    card('trees', 'Find trees', Trees),
     ...(onTool
       ? [
           {

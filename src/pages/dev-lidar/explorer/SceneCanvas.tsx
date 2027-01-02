@@ -27,6 +27,7 @@ import { SceneControls } from './SceneControls'
 import { Snowfall } from './Snowfall'
 import { SelectionPanel } from './SelectionPanel'
 import { useDetail } from './detail/useDetail'
+import { FindTreesPanel } from './split/FindTreesPanel'
 import { SURFACES } from './sceneData'
 import { pointAt } from './cloud'
 import { ClipHandles } from './tools/ClipHandles'
@@ -355,7 +356,7 @@ export function SceneCanvas({
   onRefine?: (index: number) => void
   needsSurvey?: boolean
 }) {
-  const { s, geometry, cloud, camera, selection, measure, card } = c
+  const { s, geometry, cloud, camera, selection, measure, card, trees } = c
   const setCamera = notes?.steer ?? c.setCamera
   const [followers] = useState(() => new Set<() => void>())
   const ownStage = useRef<HTMLDivElement>(null)
@@ -417,7 +418,11 @@ export function SceneCanvas({
     return [x0, y0, placed.lower, x1, y1, layers.length ? high : stackTop]
   }, [placed, c.bounds, layers.length, stackTop])
   const bounds = extras ? extras.fit(plotBounds) : plotBounds
-  const marks = useMemo(() => sceneMarks({ state: measure.state }, notes?.stops), [measure.state, notes?.stops])
+  const ring = card === 'trees' ? trees.ring : null
+  const marks = useMemo(
+    () => sceneMarks({ state: measure.state }, notes?.stops, ring),
+    [measure.state, notes?.stops, ring],
+  )
   const names = useMemo(() => new Map(notes?.stops.map((stop) => [stop.id, stop.title])), [notes?.stops])
   const openNote = (id: string) => {
     c.openCard('notes')
@@ -435,12 +440,14 @@ export function SceneCanvas({
   const drawing = card === 'measure' && measure.state.mode === 'drawing'
   const noting = card === 'notes' && !!notes?.adding
   /** A tool is waiting for a place in the scene. Nothing else answers a click meanwhile. */
-  const waiting = drawing || noting
+  const searching = card === 'trees' && !!trees.search.spot
+  const waiting = drawing || noting || searching
   const place3D = (index: number) => {
     const piece = detail.at(index)
     const at = piece ? pointAt(piece.cloud, piece.row) : c.returnAt(index)
     if (!at) return
     if (noting) return notes?.insert(at)
+    if (searching) return trees.around(at)
     const [first] = measure.state.points
     if (measure.state.shape === 'polygon' && measure.canFinish) {
       const a = scene.current?.project(first, true),
@@ -582,7 +589,7 @@ export function SceneCanvas({
         )}
         {s.snow && <Snowfall />}
         <Followers value={followers}>
-          {(measure.state.points.length > 0 || !!notes?.stops.length) && (
+          {(measure.state.points.length > 0 || !!notes?.stops.length || !!ring) && (
             <SceneMarks
               scene={scene}
               marks={marks}
@@ -662,6 +669,8 @@ export function SceneCanvas({
                   <MeasurePanel sketch={measure} kind={kind} onClose={closeCard} compact={short} />
                 ) : card === 'clip' ? (
                   <ClipPanel c={c} at={c.pickedAt} onClose={closeCard} compact={short} />
+                ) : card === 'trees' ? (
+                  <FindTreesPanel trees={trees} onClose={closeCard} compact={short} />
                 ) : (
                   notes && <NotesPanel notes={notes} plot={cloud.id} onClose={closeCard} />
                 )}

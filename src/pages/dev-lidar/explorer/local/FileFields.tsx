@@ -34,7 +34,9 @@ export function FileFields({
         <CheckboxField
           key={model.instance.offset}
           label={model.label}
-          description={[model.instance.name, partsOf(model)].filter((text) => text && text !== model.label).join(' · with ')}
+          description={[model.instance.name, partsOf(model)]
+            .filter((text) => text && text !== model.label)
+            .join(' · with ')}
           checked={used.includes(model.instance)}
           onCheckedChange={(on) =>
             choose(on ? [...used, model.instance] : used.filter((field) => field !== model.instance))

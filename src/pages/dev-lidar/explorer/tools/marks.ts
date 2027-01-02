@@ -29,10 +29,15 @@ function arc([a, b, c]: Coordinates[]): Coordinates[] {
   })
 }
 
-export function sceneMarks(measure: Pick<SceneMeasure, 'state'>, stops: readonly Stop[] = []): Marks {
+export function sceneMarks(
+  measure: Pick<SceneMeasure, 'state'>,
+  stops: readonly Stop[] = [],
+  /** The edge of the place where trees are looked for. */
+  ring: Coordinates[] | null = null,
+): Marks {
   const { shape, points, mode } = measure.state
   const marks: Marks = {
-    lines: [],
+    lines: ring ? [{ points: ring }] : [],
     pins: [
       ...stops.flatMap((stop, i) =>
         stop.at ? [{ id: stop.id, at: stop.at, label: String(i + 1), note: true as const }] : [],
@@ -48,7 +53,8 @@ export function sceneMarks(measure: Pick<SceneMeasure, 'state'>, stops: readonly
     // The height itself, then the level line to the other end.
     const [a, b] = points
     const corner: Coordinates = [b[0], b[1], a[2]]
-    marks.lines = [{ points: [corner, b] }, { points: [a, corner], dashed: true }]
+    marks.lines.pop()
+    marks.lines.push({ points: [corner, b] }, { points: [a, corner], dashed: true })
   }
   if (shape === 'angle' && points.length === 3) marks.lines.push({ points: arc(points) })
   return marks

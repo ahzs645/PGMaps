@@ -81,7 +81,7 @@ function Restore({ c, onNavigate, onClose }: Pick<Props, 'c' | 'onNavigate' | 'o
         className="mt-2 space-y-2"
         onSubmit={(e) => {
           e.preventDefault()
-          const result = validateViewCode(c.cloud, input)
+          const result = validateViewCode(c.opened, input)
           if ('error' in result) return setError(result.error)
           onClose()
           onNavigate(result.hash)

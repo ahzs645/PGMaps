@@ -1,4 +1,5 @@
 import { scanInDegrees } from '../../attributes'
+import { FOUND } from '../../split/found'
 import { NAZKO, type Cloud } from '../../cloud'
 import { MODEL_NAMES } from '../../catalog/catalogData'
 import { plotFrame, surveyProducts } from '../../rasters/products'
@@ -45,6 +46,7 @@ function sourceRecord(cloud: Cloud) {
 }
 
 function modelName(cloud: Cloud, id: string) {
+  if (id === FOUND) return 'Found in the browser'
   if (Object.prototype.hasOwnProperty.call(MODEL_NAMES, id)) return MODEL_NAMES[id]
   return cloud.local?.segments ? 'File segment IDs' : null
 }

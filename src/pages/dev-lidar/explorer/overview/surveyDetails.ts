@@ -1,3 +1,4 @@
+import { FOUND } from '../split/found'
 import { NAZKO, type Cloud } from '../cloud'
 import { num } from '../viewState'
 import { isRevelstoke, LICENSE, REVELSTOKE, SOURCE, type SurveyId } from './related/surveys'
@@ -174,7 +175,10 @@ export function surveyDetails(cloud: Cloud): SurveyDetails {
       processing: [
         local?.withheld ? 'Withheld returns are excluded.' : '',
         subset || potree ? sampling : '',
-        local?.segments ? 'Segment IDs come from a source attribute.' : 'No tree model has been applied to this file.',
+        local?.segments && cloud.models.some(({ id }) => id !== FOUND)
+          ? 'Segment IDs come from fields of the file.'
+          : 'The file has no tree IDs.',
+        cloud.models.some(({ id }) => id === FOUND) ? 'The trees under “Found here” were split in this browser.' : '',
       ]
         .filter(Boolean)
         .join(' '),

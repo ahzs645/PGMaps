@@ -127,8 +127,8 @@ function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
           </p>
           <p>
             {cloud.local.segments
-              ? 'Segment IDs come from the selected file attribute.'
-              : 'No tree model is assigned to this file.'}{' '}
+              ? 'Segment IDs come from fields of the file.'
+              : 'The file has no tree IDs. Tools → Find trees splits it in the browser.'}{' '}
             {cloud.local.rgbBits ? 'The recorded colour range was interpreted as ' + cloud.local.rgbBits + ' bit.' : ''}{' '}
             {cloud.local.potree
               ? cloud.local.potreeDepth
@@ -258,8 +258,9 @@ function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
       </p>
       <p>
         <strong>Tools</strong> · Measure a distance along several returns, an area, a height or an angle. The clip box
-        keeps the returns inside or outside it, in every count and export. Notes are pinned to returns, and the tour
-        plays through them. They stay in this browser unless you save them to a file.
+        keeps the returns inside or outside it, in every count and export. Find trees splits the returns round a click,
+        or of the whole plot, into separate trees. It is an estimate made in this browser. Notes are pinned to returns,
+        and the tour plays through them. They stay in this browser unless you save them to a file.
       </p>
       {notices && (
         <details className="border-t pt-3">
@@ -541,7 +542,7 @@ function Explore({
         const picture = await scene.current.capture()
         const marked = await drawMarks(
           picture,
-          sceneMarks(c.measure, notes.stops),
+          sceneMarks(c.measure, notes.stops, c.card === 'trees' ? c.trees.ring : null),
           (at) => scene.current?.project(at, true) ?? null,
           notes.stage.current?.clientWidth ?? 1,
         )

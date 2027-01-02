@@ -68,7 +68,7 @@ export function SceneSettings({ c, className }: { c: SceneController; className:
           >
             {[25000, 50000, 100000, 750000].map((n) => (
               <option key={n} value={n}>
-                {n < 750000 ? num(n) : detailSource(c.cloud) ? 'As you zoom in' : 'All loaded'}
+                {n < 750000 ? num(n) : detailSource(c.opened) ? 'As you zoom in' : 'All loaded'}
               </option>
             ))}
           </StyledSelect>

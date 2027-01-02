@@ -139,7 +139,7 @@ function ReadDetail({
   width: FocusWidth
 }) {
   const [result, setResult] = useState<PlotResponse | null>(null)
-  const { cloud } = parent
+  const { cloud, opened } = parent
   const id = cloud.ids[index]
   useEffect(() => {
     let worker: Worker | undefined
@@ -149,7 +149,7 @@ function ReadDetail({
       if (!cancelled) setResult(result)
     }
     try {
-      const request = focusRequest(source, cloud, index, width)
+      const request = focusRequest(source, opened, index, width)
       worker = source.kind === 'potree' ? new PotreeWorker() : new NazkoWorker()
       worker.onmessage = ({ data }: MessageEvent<PlotResponse>) => {
         if ('cloud' in data && (data.cloud.size !== width || !data.cloud.ids.includes(id))) {
@@ -166,7 +166,7 @@ function ReadDetail({
       cancelled = true
       worker?.terminate()
     }
-  }, [cloud, id, index, width, source])
+  }, [opened, id, index, width, source])
 
   if (!result)
     return (
