@@ -1,5 +1,15 @@
-import { createElement } from 'react'
+import { Children, Fragment, createElement, isValidElement, type ReactNode } from 'react'
 import type { StyledSelectProps } from './styled-select'
+
+/** The real select never renders a component, so a component of options must fail here, not fill the list. */
+function readable(children: ReactNode): ReactNode {
+  Children.forEach(children, (child) => {
+    if (!isValidElement<{ children?: ReactNode }>(child)) return
+    if (child.type === Fragment || child.type === 'optgroup') readable(child.props.children)
+    else if (child.type !== 'option') throw Error('A styled select reads only <option> and <optgroup> elements.')
+  })
+  return children
+}
 
 /**
  * Stands in for `StyledSelect` in tests that render to static markup or without a DOM, where a closed
@@ -29,7 +39,7 @@ export function StyledSelectTestDouble({
         onValueChange?.(target.value)
       },
     },
-    children ??
-      options?.map((option) => createElement('option', { key: option.value, value: option.value }, option.label)),
+    options?.map((option) => createElement('option', { key: option.value, value: option.value }, option.label)) ??
+      readable(children),
   )
 }

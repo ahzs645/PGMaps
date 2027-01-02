@@ -1,3 +1,4 @@
+import { toDxf, type DxfPoint3 } from '@pgmaps/geo-toolkit/export'
 import { intersection } from 'polygon-clipping'
 import type { Outline, XY } from '../../city/sceneData'
 import { resolved } from '../materials'
@@ -182,35 +183,14 @@ export function linework(scene: DiagramScene, layers: Options['layers'], cad: bo
 
 /** An ASCII drawing of 3D polylines in local east, north and elevation, with units set to metres. */
 export function dxf(lines: Line[]) {
-  if (!lines.length) throw Error('No visible linework in these layers. Choose another layer.')
-  const records: (string | number)[] = [
-    0,
-    'SECTION',
-    2,
-    'HEADER',
-    9,
-    '$ACADVER',
-    1,
-    'AC1015',
-    9,
-    '$INSUNITS',
-    70,
-    6,
-    0,
-    'ENDSEC',
-    0,
-    'SECTION',
-    2,
-    'ENTITIES',
-  ]
-  const number = (n: number) => Number(n.toFixed(4))
-  for (const { name, path } of lines) {
-    const layer = name.replace(/[^a-z0-9_-]/gi, '_')
-    records.push(0, 'POLYLINE', 8, layer, 66, 1, 70, 8, 10, 0, 20, 0, 30, 0)
-    for (const [x, y, z] of path)
-      records.push(0, 'VERTEX', 8, layer, 70, 32, 10, number(x), 20, number(-z), 30, number(y))
-    records.push(0, 'SEQEND', 8, layer)
-  }
-  records.push(0, 'ENDSEC', 0, 'EOF', '')
-  return records.join('\r\n')
+  const round = (value: number) => Number(value.toFixed(4)) || 0
+  const entities = lines
+    .map(({ name, path }) => ({
+      layer: name.replace(/[^a-z0-9_-]/gi, '_'),
+      path: path.map(([x, y, z]): DxfPoint3 => [round(x), round(-z), round(y)]),
+    }))
+    // A line shorter than the rounding has nothing to draw.
+    .filter(({ path }) => path.some((point) => point.some((value, i) => value !== path[0][i])))
+  if (!entities.length) throw Error('No visible linework in these layers. Choose another layer.')
+  return toDxf(entities)
 }

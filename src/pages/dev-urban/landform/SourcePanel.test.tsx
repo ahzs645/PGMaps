@@ -4,6 +4,7 @@ import { SelectField } from '@/components/ui/form-field'
 import { provideWindowTimers } from '@/lib/testing/windowTimers'
 import { useSurface } from './SourcePanel'
 import { loadSurface, type Surface } from './sources'
+import { ROOF_BOUNDS } from '../data'
 import type { BBox } from '../types'
 
 vi.mock('./sources', async (original) => ({
@@ -92,5 +93,33 @@ describe('Terrain source lifecycle', () => {
     })
     expect(current()).toBe('recovered')
     expect(loadSurface).toHaveBeenCalledTimes(2)
+  })
+  it('shows the plot medians and says so when the automatic LiDAR fails, then retries it', async () => {
+    const lidar: Surface = { ...regional('1 m tile'), kind: 'lidar', spacing: 1 }
+    const plots: Surface = { ...regional('50 m plots'), kind: 'plots', spacing: 50 }
+    let offline = true
+    vi.mocked(loadSurface).mockImplementation(async ({ kind }) => {
+      if (kind !== 'lidar') return plots
+      if (offline) throw Error('The tile is offline.')
+      return lidar
+    })
+    await act(async () => {
+      app = create(<Probe bounds={ROOF_BOUNDS} />)
+    })
+    expect(current()).toBe('50 m plots')
+    expect(app.root.findByType(SelectField).props.value).toBe('plots')
+    expect(JSON.stringify(app.toJSON())).toContain('The tile is offline.')
+    offline = false
+    await act(async () => trigger('Retry'))
+    expect(current()).toBe('1 m tile')
+    expect(app.root.findByType(SelectField).props.value).toBe('lidar')
+  })
+  it('keeps the error of a LiDAR source the person chose', async () => {
+    vi.mocked(loadSurface).mockRejectedValue(Error('The tile is offline.'))
+    begin()
+    await act(async () => app.root.findByType(SelectField).props.onChange({ target: { value: 'lidar' } }))
+    act(() => app.update(<Probe bounds={ROOF_BOUNDS} />))
+    expect(current()).toBeUndefined()
+    expect(app.root.findByType(SelectField).props.value).toBe('lidar')
   })
 })

@@ -321,7 +321,10 @@ workspace's (`workspace-theme.ts`). A page that is always dark needs nothing mor
 Every dropdown is the shared styled select; a native `<select>` is only for
 multi-select. `StyledSelect` (`styled-select.tsx`) is a drop-in for a native
 select: it takes `<option>` and `<optgroup>` children (through fragments, arrays
-and conditionals; groups get a heading), or `options`; `value` or `defaultValue`;
+and conditionals; groups get a heading), or `options`; a component that returns
+options is not rendered there, so the list stays empty with nothing reported (Street
+design and the Weather Studio archive shipped that way): call a function instead
+(`pgmaps/select-option-elements`); `value` or `defaultValue`;
 and `onChange(event)` with `event.target.value` and `name`, or
 `onValueChange(value)`. It also takes `disabled`, `id`, `name`, `title`,
 `required` and `aria-label` / `-labelledby` / `-describedby` / `-invalid`, and

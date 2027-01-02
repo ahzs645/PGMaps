@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { choose, expectSelected } from './styled-select'
+import { snapshotPath } from '../../src/pages/dev-urban/testAsset'
+import { choose, expectSelected, optionLabels } from './styled-select'
 
 test.use({
   serviceWorkers: 'block',
@@ -14,8 +16,13 @@ test.setTimeout(90_000)
 test.beforeEach(async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin
   await page.route(
-    (url) => /^https?:$/.test(url.protocol) && url.origin !== origin,
-    (route) => route.abort('blockedbyclient'),
+    (url) => /^https?:$/.test(url.protocol) && (url.origin !== origin || snapshotPath(url.href) !== null),
+    async (route) => {
+      // The pinned City, transit and Corridor snapshots stand in for the data host. Nothing else leaves the machine.
+      const path = snapshotPath(route.request().url())
+      if (path && existsSync(path)) await route.fulfill({ path, headers: { 'access-control-allow-origin': '*' } })
+      else await route.abort('blockedbyclient')
+    },
   )
 })
 
@@ -394,6 +401,7 @@ test('travel access renders local streets and exports the network for the select
 }) => {
   await openFromLibrary(page, 'scan')
   await expand(page, 'Travel access')
+  await expect(page.getByRole('link', { name: /^City access by block/ })).toHaveAttribute('href', '/dev/access')
   await button(page, 'Show reachable streets').click()
   await expect(page.getByText(/^Fastest ·/)).toHaveCount(3)
   await button(page, 'Fit streets').click()
@@ -403,6 +411,7 @@ test('travel access renders local streets and exports the network for the select
   expect(walk.metadata).toMatchObject({
     mode: 'walk',
     minutes: 10,
+    walking_kmh: 4.5,
     destination_counts: { retail: 1, education: 1, stops: 1 },
   })
   const legs = walk.features.filter((f: GeoJSON.Feature) => f.properties?.kind === 'final_walk')
@@ -456,6 +465,68 @@ test('a two-point sightline crosses a proposed block above the existing roofs', 
   await expect.poll(async () => (await mapState(page))?.visible.includes('line:blocked')).toBe(false)
   await button(page, 'Clear sightline').click()
   await expect.poll(async () => (await mapState(page))?.visible.includes('line:ray')).toBe(false)
+})
+
+test('street zone lists offer every zone type and change the drawing', async ({ page }) => {
+  await page.goto('/dev/urban?view=street')
+  const kind = page.getByRole('combobox', { name: 'Zone type', exact: true })
+  const insert = page.getByRole('combobox', { name: 'Insert after selection', exact: true })
+  for (const list of [kind, insert]) expect(await optionLabels(list)).toHaveLength(16)
+  const zones = page.getByRole('group', { name: 'Street zones from left to right' }).getByRole('separator')
+  const before = await zones.count()
+  await choose(kind, 'trees')
+  await expectSelected(kind, 'trees')
+  await choose(insert, 'cycle')
+  await button(page, 'Add zone').click()
+  await expect(zones).toHaveCount(before + 1)
+  await expectSelected(kind, 'cycle')
+})
+
+test('unsaved work is offered after a reload, and the keyboard undoes and redoes it', async ({ page }) => {
+  await page.goto('/dev/urban?view=plan')
+  await addCentralBlock(page, 41)
+  const hasBlock = async () => (await mapState(page))?.heights.includes(41)
+  await button(page, 'Dismiss selection').click()
+  await page.keyboard.press('Control+z')
+  await expect.poll(hasBlock).toBe(false)
+  await page.keyboard.press('Control+Shift+z')
+  await expect.poll(hasBlock).toBe(true)
+  // A reload before the copy is stored asks first. Wait for the copy instead.
+  await expect
+    .poll(() => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))))
+    .toBe(false)
+  await page.reload()
+  await expect(page.getByText(/^Unsaved work from/)).toBeVisible()
+  await waitForPlan(page)
+  expect(await hasBlock()).toBe(false)
+  await button(page, 'Restore').click()
+  await expect.poll(hasBlock).toBe(true)
+  await expect(page.getByText(/^Unsaved work from/)).toBeHidden()
+})
+
+test('Downtown brings City heights, a zoning check with a findings report, and the Site diagram link', async ({
+  page,
+}) => {
+  await page.goto('/dev/urban?view=scan')
+  await expand(page, 'Study area')
+  await button(page, 'Downtown').click()
+  await expect
+    .poll(async () => (await mapState(page))?.heights.filter((height) => height > 0).length)
+    .toBeGreaterThan(20)
+  await expect(page.getByRole('link', { name: /^Open in Site diagram/ })).toHaveAttribute(
+    'href',
+    /^\/dev\/corridor\?view=diagram&point=/,
+  )
+  await expand(page, 'Zoning check')
+  const zone = page.getByRole('combobox', { name: 'Zone', exact: true })
+  // Downtown's largest zone is a park. The check starts where the buildings are.
+  await expectSelected(zone, /^C\d/)
+  await choose(zone, 'RS1')
+  await expect(page.getByText(/RS1 is a what-if/)).toBeVisible()
+  await expect(page.getByText('Over', { exact: true }).first()).toBeVisible()
+  const report = await download(page, button(page, 'Findings report'))
+  expect(report.name).toBe('urban-zoning-findings.json')
+  expect(JSON.stringify(JSON.parse(report.text))).toContain('RS1')
 })
 
 test('Civic sites loads flood areas on demand and reports unknown coverage outside the city', async ({ page }) => {
@@ -601,7 +672,9 @@ test('street width fitting updates each drawing view and the placed site geometr
 test('landform paints the local elevation grid and exports contour geometry', async ({ page }) => {
   await openFromLibrary(page, 'landform')
   const source = page.getByLabel('Elevation source', { exact: true })
+  // The campus opens on the 1 m LiDAR tile. Blocked here, it gives way to the plots and says so.
   await expectSelected(source, 'plots')
+  await expect(page.getByText(/The 1 m LiDAR could not be read/)).toBeVisible()
   await button(page, 'Elevation').click()
   await expect.poll(async () => (await mapState(page))?.rasters).toBe(2)
   await button(page, 'Slope').click()

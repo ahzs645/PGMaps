@@ -108,6 +108,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/site-diagram',
   },
   {
+    id: 'urban-studio',
+    label: 'Urban studio',
+    detail: 'Your saved studies and the recovery copies of unsaved edits.',
+    role: 'work',
+    note: 'Open or remove a save in Urban studio under Project files.',
+    databases: [{ name: 'pgmaps-urban-studio-v1' }],
+    href: '/dev/urban',
+  },
+  {
     id: 'design-lab',
     label: 'Design Lab',
     detail: 'Your maps, stories, styles and uploaded images.',
@@ -170,6 +179,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     note: 'Remove it in the explorer. Keep the zip to open it again.',
     databases: [{ name: 'pgmaps-drillholes-v1' }],
     href: '/dev/drillholes',
+  },
+  {
+    id: 'road-radio',
+    label: 'Road radio planning geometry',
+    detail: 'Imported road and zone candidates for the road radio atlas.',
+    role: 'work',
+    note: 'Reopen your local GeoJSON pack to restore these layers. Field notes are stored separately.',
+    databases: [{ name: 'pgmaps-road-radio-v1' }],
+    href: '/dev/forestry/road-radio',
   },
   {
     id: 'deep-wells',

@@ -7,6 +7,7 @@ import { beginDataBuild, createIncrementalCopier } from './lib/incremental-data.
 import {
   contentMappings,
   publicPathMappings,
+  radioMappings,
   optionalPathMappings,
   skippedSourcePaths,
   skippedSourcePrefixes,
@@ -18,6 +19,13 @@ const vendorRoot = join(root, 'vendor', 'bcdatamapper')
 // National scrapers live in their own submodule; same snapshot ownership rules.
 const canadaVendorRoot = join(root, 'vendor', 'canadadatamapper')
 const target = join(root, 'public', 'data')
+if (process.argv.includes('--road-radio')) {
+  for (const [source, dest] of radioMappings) {
+    mkdirSync(dirname(join(target, dest)), { recursive: true })
+    cpSync(join(vendorRoot, source), join(target, dest))
+  }
+  process.exit(0)
+}
 const clean = process.argv.includes('--clean')
 const copier = createIncrementalCopier(root)
 const includeRestrictedEarlyLearning = process.env.PGMAPS_INCLUDE_RESTRICTED_EARLY_LEARNING === '1'

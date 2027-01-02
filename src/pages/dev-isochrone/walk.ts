@@ -2,12 +2,13 @@ import { distanceKm, type IsochroneEdge } from '@pgmaps/geo-toolkit/calculations
 import type { Model, Point } from '../dev-flatten/routing'
 import { snapPoint } from '../dev-flatten/routing'
 import type { CityId } from '../dev-flatten/cities'
+import { WALK_KMH } from '@/lib/walking'
 
 export const starts = {
   sf: { lon: -122.4572, lat: 37.7994, label: 'Presidio' },
   pg: { lon: -122.74537, lat: 53.91279, label: 'City Hall' },
 } satisfies Record<CityId, Omit<Point, 'node'>>
-export const SPEED = 5
+export const SPEED = WALK_KMH
 export const MAX_MINUTES = 60
 export type Position = [number, number]
 

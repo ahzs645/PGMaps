@@ -7,7 +7,7 @@ import {
   buildingFeatures,
   footprintImport,
   inventoryCsv,
-  localStudioProjects,
+  olderStudioProjects,
   streetFeatures,
   studioCodec,
   studioFeatures,
@@ -149,7 +149,7 @@ describe('Urban studio projects', () => {
   })
   it('isolates names and preserves previous storage if a proposed save fails validation', () => {
     const records = new Map<string, string>()
-    const store = localStudioProjects({
+    const store = olderStudioProjects({
       getItem: (key) => records.get(key) ?? null,
       setItem: (key, value) => records.set(key, value),
     })

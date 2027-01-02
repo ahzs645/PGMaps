@@ -34,7 +34,8 @@ those tiles once the application and the city's graph have loaded.
 
 The page reuses the [Flatten datasets and routing engine](flatten-sf-dev.md).
 A shortest path tree on directed walking arcs provides distances to all
-reachable nodes. Travel time assumes 5 km/h. Each place includes a straight
+reachable nodes. Travel time assumes 4.5 km/h (`src/lib/walking.ts`), the
+speed City access uses. Each place includes a straight
 connector to a walkable node up to 200 m away. Times round up to the next
 whole minute. Routes display the network portion. The model omits delays at
 crossings, grades, opening hours, temporary closures and accessibility checks.

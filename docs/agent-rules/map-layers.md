@@ -4,6 +4,11 @@
 
 ## Map layer loading
 
+- On [Resource road radio](../map-layer-loading.md#resource-road-radio-1-january-2027),
+  filter the mounted planning label source by record ID. Keep observation coordinates
+  confined to the notebook view and preserve the distinction between printed text
+  and field locations described in the [catalogue guide](../road-radio.md).
+
 - On the [drone forecast](../map-layer-loading.md#drone-forecast-31-december-2026),
   keep the previous basemap or radar frame visible while the new tiles load.
   Keying the radar component by time would discard the previous frame.

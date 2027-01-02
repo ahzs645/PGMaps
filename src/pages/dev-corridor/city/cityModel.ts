@@ -4,6 +4,7 @@ import type { CityBuilding, CityMain, Utility, XY } from './sceneData'
 import { placeKeys } from './placeLayers'
 import { fixtureKinds } from './fixtures'
 import { connectionKeys } from './connections/kinds'
+import { DEGREE, fromGeo, toGeo } from '@/lib/pgCity'
 import { pgZoneAt } from '@/lib/pgTime'
 
 export interface Relief {
@@ -180,16 +181,7 @@ export const DEFAULT_VIEW: View = {
   locked: null,
 }
 
-/** At this scale the city's local tangent plane is enough. Keep these factors with the scene compiler. */
-export const DEGREE = [65707.719203, 111303.437026] as const
-export const toGeo = ([east, south]: XY, origin: XY): XY => [
-  origin[0] + east / DEGREE[0],
-  origin[1] - south / DEGREE[1],
-]
-export const fromGeo = ([lon, lat]: XY, origin: XY): XY => [
-  (lon - origin[0]) * DEGREE[0],
-  (origin[1] - lat) * DEGREE[1],
-]
+export { DEGREE, fromGeo, toGeo }
 export const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
 export const home: Pose = { at: [-170, 30], bearing: 302, pitch: 69, distance: 1430 }
 

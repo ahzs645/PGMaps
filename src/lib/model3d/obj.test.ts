@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MeshPart, Model3d } from './model'
-import { objName, writeObj } from './obj'
+import { writeObj } from './obj'
 
 const square: MeshPart = {
   name: 'Finished surface',
@@ -55,8 +55,8 @@ describe('writeObj', () => {
     const corners = f.flat().map((c) => Number(c.split('/')[0]))
     expect(Math.min(...corners)).toBe(1)
     expect(Math.max(...corners)).toBe(v.length)
-    // The smooth part's corners name their normal: "a//a".
-    expect(f[2]).toEqual(['5//5', '6//6', '7//7'])
+    // The smooth part's corners name its normals, the first three in the file: the part before it has none.
+    expect(f[2]).toEqual(['5//1', '6//2', '7//3'])
     // The third part's indices start after the first two parts' vertices.
     expect(f[3]).toEqual(['8', '9', '10'])
   })
@@ -82,12 +82,13 @@ describe('writeObj', () => {
     expect(obj).toMatch(/^# Spur 7 road\n/)
     expect(obj).toMatch(/# Local \(0, 0, 0\) is EPSG:3005 easting 1200000/)
     expect(obj).toMatch(/# Planning geometry\./)
-    expect(obj).toMatch(/o Finished_surface\n# surface: finished\n# from: 0\+000\.0\nusemtl colour_1/)
+    expect(obj).toMatch(/o Finished_surface\n# surface: finished\n# from: 0\+000\.0\nusemtl colour_1\n/)
     expect(obj).toMatch(/s off/)
   })
 
   it('makes names safe and refuses an empty model', () => {
-    expect(objName('a b#c\td')).toBe('a_b_c_d')
+    const { obj } = writeObj({ ...model, parts: [{ ...square, name: 'a b#c\td' }] }, 'm.mtl')
+    expect(parseObj(obj).objects).toEqual(['a_b_c_d'])
     expect(() => writeObj({ ...model, parts: [] }, 'm.mtl')).toThrow(/no triangles/)
   })
 })

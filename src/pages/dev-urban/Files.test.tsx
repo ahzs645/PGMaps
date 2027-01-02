@@ -1,15 +1,23 @@
-import { createRef } from 'react'
+import { createRef, type ComponentProps } from 'react'
+import { RegistryContext } from '@effect/atom-react'
+import * as Effect from 'effect/Effect'
+import type { AtomRegistry } from 'effect/reactivity'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { siteRectangle } from '@pgmaps/geo-toolkit/planning'
+import { SelectField } from '@/components/ui/form-field'
 import type { MapRef } from '@/components/ui/map'
+import { optionsFromChildren } from '@/components/ui/styled-select'
 import { readGeoFile, type ImportedCollection } from '@/lib/geoFileImport'
 import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
+import { memoryStore } from '@/lib/state/memoryStore'
+import { StoreFailure } from '@/lib/state/services'
+import { testRegistry, tick } from '@/lib/state/testing'
 import { withWindowTimers } from '@/lib/testing/windowTimers'
 import { ProjectFiles } from './Files'
 import { presetProfile } from './street/profile'
 import { createStudy } from './study'
-import type { StudioProject } from './project'
+import { OLDER_SAVES_KEY as KEY, type StudioProject } from './project'
 
 vi.mock('@/lib/geoFileImport', () => ({ readGeoFile: vi.fn() }))
 vi.mock('@/lib/offline/persistentStorage', () => ({ keepStoragePersistent: vi.fn() }))
@@ -23,8 +31,18 @@ const project: StudioProject = {
 }
 
 let renderer: ReactTestRenderer
+let registry: AtomRegistry.AtomRegistry
+const files = (props: ComponentProps<typeof ProjectFiles>) => (
+  <RegistryContext.Provider value={registry}>
+    <ProjectFiles {...props} />
+  </RegistryContext.Provider>
+)
+beforeEach(() => {
+  registry = testRegistry()
+})
 afterEach(() => {
   act(() => renderer.unmount())
+  registry.dispose()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
@@ -39,6 +57,7 @@ function options() {
     view: 'plan' as const,
     onName: vi.fn(),
     onLoad: vi.fn(),
+    onSaved: vi.fn(),
     onInventory: vi.fn(),
   }
 }
@@ -52,40 +71,86 @@ function choose(index: number, file: unknown) {
 
 const button = (label: string) => renderer.root.findAllByType('button').find((node) => node.children.includes(label))!
 
+/** What an earlier version of the studio left in localStorage. */
+function older(projects?: unknown[]) {
+  const storage = new Map<string, string>(projects ? [[KEY, JSON.stringify(projects)]] : [])
+  const localStorage = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  }
+  vi.stubGlobal('window', withWindowTimers({ localStorage }))
+  return storage
+}
+const settled = () => act(async () => void (await tick(30)))
+async function open(props: ComponentProps<typeof ProjectFiles>, store = memoryStore()) {
+  registry.dispose()
+  registry = testRegistry({ store })
+  act(() => {
+    renderer = create(files(props))
+  })
+  act(() => renderer.root.findAllByType('button')[0].props.onClick())
+  await settled()
+}
+async function press(label: string) {
+  act(() => button(label).props.onClick())
+  await settled()
+}
+const saves = () =>
+  optionsFromChildren(
+    renderer.root.findAllByType(SelectField).find((item) => item.props.label === 'Saved on this browser')?.props
+      .children,
+  ).map(({ value }) => value)
+
 describe('Studio file operations', () => {
-  it('asks for persistent storage only after the project is saved successfully', () => {
-    const setItem = vi.fn().mockImplementationOnce(() => {
-      throw new DOMException('Full', 'QuotaExceededError')
-    })
-    vi.stubGlobal('window', withWindowTimers({ localStorage: { getItem: () => null, setItem } }))
-    act(() => {
-      renderer = create(<ProjectFiles {...options()} />)
-    })
-    act(() => renderer.root.findAllByType('button')[0].props.onClick())
-    expect(keepStoragePersistent).not.toHaveBeenCalled()
-    act(() => button('Save project').props.onClick())
+  it('asks for persistent storage only after the project is saved successfully', async () => {
+    older()
+    const props = options()
+    const memory = memoryStore()
+    let full = true
+    const store: typeof memory = {
+      ...memory,
+      open: (place) => {
+        const kept = memory.open(place)
+        const refuse = Effect.fail(new StoreFailure({ message: 'Keeping a record: QuotaExceededError' }))
+        return { ...kept, set: (key, value) => Effect.suspend(() => (full ? refuse : kept.set(key, value))) }
+      },
+    }
+    await open(props, store)
+    await press('Save project')
     expect(JSON.stringify(renderer.toJSON())).toContain('Browser storage is full')
     expect(keepStoragePersistent).not.toHaveBeenCalled()
-    act(() => button('Save project').props.onClick())
+    expect(props.onSaved).not.toHaveBeenCalled()
+    full = false
+    await press('Save project')
     expect(JSON.stringify(renderer.toJSON())).toContain('Saved on this browser.')
     expect(keepStoragePersistent).toHaveBeenCalledTimes(1)
+    expect(props.onSaved).toHaveBeenCalledExactlyOnceWith(project)
   })
-  it('reopens valid siblings in a damaged collection without writing to the original browser saves', () => {
-    const data = JSON.stringify([{ broken: true }, project])
-    const setItem = vi.fn()
-    vi.stubGlobal('window', withWindowTimers({ localStorage: { getItem: () => data, setItem } }))
+  it('moves older saves over, then loads and removes one', async () => {
+    const storage = older([project, { ...project, name: 'After' }])
     const props = options()
-    act(() => {
-      renderer = create(<ProjectFiles {...props} />)
-    })
-    act(() => renderer.root.findAllByType('button')[0].props.onClick())
-    expect(JSON.stringify(renderer.toJSON())).toContain('Some browser saves are unreadable')
-    expect(button('Save project').props.disabled).toBe(true)
-    expect(button('Remove save').props.disabled).toBe(true)
-    expect(button('Export project JSON').props.disabled).toBe(false)
-    act(() => button('Load project').props.onClick())
+    await open(props)
+    expect(storage.has(KEY)).toBe(false)
+    expect(saves()).toEqual(['After', 'Before'])
+    await press('Load project')
+    expect(props.onLoad).toHaveBeenCalledExactlyOnceWith({ ...project, name: 'After' })
+    await press('Remove save')
+    await press('Confirm removal')
+    expect(saves()).toEqual(['Before'])
+  })
+  it('copies readable older saves and leaves a damaged collection as it was', async () => {
+    const storage = older([{ broken: true }, project])
+    const data = storage.get(KEY)
+    const props = options()
+    await open(props)
+    expect(JSON.stringify(renderer.toJSON())).toContain('Some older saves in this browser are unreadable')
+    expect(storage.get(KEY)).toBe(data)
+    await press('Load project')
     expect(props.onLoad).toHaveBeenCalledExactlyOnceWith(project)
-    expect(setItem).not.toHaveBeenCalled()
+    await press('Save project')
+    expect(JSON.stringify(renderer.toJSON())).toContain('Saved on this browser.')
+    expect(storage.get(KEY)).toBe(data)
   })
   it('rejects a delayed project load after intervening edits, then accepts a fresh request', async () => {
     let done!: (value: string) => void
@@ -95,10 +160,10 @@ describe('Studio file operations', () => {
     })
     const props = options()
     act(() => {
-      renderer = create(<ProjectFiles {...props} />)
+      renderer = create(files(props))
     })
     choose(0, { size: next.length, text: () => read })
-    act(() => renderer.update(<ProjectFiles {...props} project={{ ...project, name: 'New edit' }} />))
+    act(() => renderer.update(files({ ...props, project: { ...project, name: 'New edit' } })))
     await act(async () => done(next))
     expect(props.onLoad).not.toHaveBeenCalled()
     expect(JSON.stringify(renderer.toJSON())).toContain('Your edits were kept')
@@ -114,10 +179,10 @@ describe('Studio file operations', () => {
     )
     const props = options()
     act(() => {
-      renderer = create(<ProjectFiles {...props} />)
+      renderer = create(files(props))
     })
     choose(1, { size: 120 })
-    act(() => renderer.update(<ProjectFiles {...props} suspended />))
+    act(() => renderer.update(files({ ...props, suspended: true })))
     await act(async () =>
       finish({
         name: 'Late',
@@ -132,7 +197,7 @@ describe('Studio file operations', () => {
     const props = options()
     const text = vi.fn()
     act(() => {
-      renderer = create(<ProjectFiles {...props} />)
+      renderer = create(files(props))
     })
     choose(0, { size: 25000001, text })
     expect(JSON.stringify(renderer.toJSON())).toContain('25 MB')

@@ -6,7 +6,13 @@ export const contentMappings = [
   ['datascrapers/bc/tenures/output', 'boundaries'],
 ]
 
+// Only the reviewed public inventory. Never copy local PDF extracts from the work directory.
+export const radioMappings = ['coverage.json', 'kilometres.json', 'references.json'].map((name) => [
+  'datascrapers/bc/road-radio/output/' + name,
+  'road-radio/' + name,
+])
 export const publicPathMappings = [
+  ...radioMappings,
   ['datascrapers/climate/echoscreen/output', 'echoscreen-climate'],
   // The project's two context layers, published beside the data they are cut from.
   [

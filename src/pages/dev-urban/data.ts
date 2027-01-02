@@ -1,8 +1,10 @@
 import proj4 from 'proj4'
 import { fetchJson } from '@/lib/fetchJson'
+import { outlinesIn } from '@/lib/pgCity'
+import { citySheet } from '@/lib/pgCitySheet'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
 import cityJsonUrl from '../dev-lidar/buildings.generated.city.jsonl?url'
-import type { BBox, ContextData, SiteBuilding } from './types'
+import { CITY_OUTLINE, type BBox, type ContextData, type SiteBuilding } from './types'
 
 // UNBC campus within the LiDAR survey tile, and the downtown civic precinct.
 export const ROOF_BOUNDS: BBox = [-122.8183, 53.8904, -122.8111, 53.8954]
@@ -96,6 +98,27 @@ export async function loadCivic(): Promise<SiteBuilding[]> {
       source: 'City of Prince George · civic facility',
     }
   })
+}
+
+const MARGIN = 0.002
+
+/** The City's building outlines and reported heights, with a margin so the boundary can move a little. */
+export async function loadDowntown(): Promise<SiteBuilding[]> {
+  const { buildings, origin } = await citySheet()
+  const [west, south, east, north] = CIVIC_BOUNDS
+  return outlinesIn(buildings, origin, [west - MARGIN, south - MARGIN, east + MARGIN, north + MARGIN]).map(
+    ({ item, geometry }) => ({
+      id: `city-${item.id}`,
+      name: item.name || `Building ${item.id}`,
+      geometry,
+      heightM: item.height,
+      groundM: item.ground,
+      floors: null,
+      // "General" is the City's class for everything it has not classified.
+      use: item.kind === 'General' ? null : item.kind,
+      source: CITY_OUTLINE,
+    }),
+  )
 }
 
 /** Keep only useful municipal attributes before sending features to the map worker. */

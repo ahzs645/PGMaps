@@ -21,6 +21,18 @@ export function flowArea(m2: number) {
   return m2 < 10 ? formatMeasure(m2, 'm²', { maximumFractionDigits: 2 }) : formatArea(m2)
 }
 
+/**
+ * Flow traced on finer cells than the source was measured on runs straight down its interpolation.
+ * Empty when the source is at least about as fine as the preview.
+ */
+export function coarseFlowNote({ kind, spacing }: Pick<Surface, 'kind' | 'spacing'>, cellM: number) {
+  if (kind === 'demo') return 'This hillside is synthetic, so its flow paths describe no real ground.'
+  if (spacing === null || spacing <= cellM * 2) return ''
+  const source = formatMeasure(spacing, 'm', { maximumFractionDigits: 0 })
+  const cell = formatMeasure(cellM, 'm', { maximumFractionDigits: 1 })
+  return `The ground is known every ${source} and flow is traced every ${cell}. Straight paths follow the interpolation between measurements, not real channels. Use a finer source to read drainage.`
+}
+
 /** Preserve the preview's *two* ground spacings. Its north-west corner is (0, 0) locally. */
 export function previewGrid(display: TerrainDisplay) {
   const { dx, dy, width, height, values } = display.grid

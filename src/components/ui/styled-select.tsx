@@ -60,7 +60,8 @@ const textOf = (node: ReactNode): string =>
 
 /**
  * Reads `<option>` and `<optgroup>` children, through fragments, arrays and conditionals, so a former
- * native select keeps its option markup. Anything else is ignored, as a browser would.
+ * native select keeps its option markup. Anything else is ignored, as a browser would: a component that
+ * returns options is not rendered here, so it gives none (`pgmaps/select-option-elements` reports one).
  */
 export function optionsFromChildren(children: ReactNode, group?: string, groupDisabled?: boolean): SelectOption[] {
   return Children.toArray(children).flatMap((child): SelectOption[] => {

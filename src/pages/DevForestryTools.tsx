@@ -10,6 +10,7 @@ import {
   Flame,
   Layers,
   MapPinned,
+  Radio,
   Route,
   Scale,
   Sprout,
@@ -68,6 +69,13 @@ const groups: { name: string; note?: string; entries: ForestryTool[] }[] = [
           'Explore B.C.’s Natural Resource District boundaries. Filter by district name or code, zoom to a district and compare it with other boundaries.',
         href: FOREST_DISTRICT_MAP,
         icon: MapPinned,
+      },
+      {
+        title: 'Resource road radio',
+        description:
+          'Look up B.C. forest road channels, compare planning maps and district calling rules, or record a sign you saw.',
+        href: '/dev/forestry/road-radio',
+        icon: Radio,
       },
       {
         title: 'Land history',

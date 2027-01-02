@@ -52,7 +52,7 @@ The BC Transit schedule snapshot matches 438 of 442 municipal stops. Each stop s
 
 ### Travel access
 
-The Access indicators measure straight-line distances from the centre of each footprint’s bounding box to mapped stops, trees and municipal parks or open spaces. **Travel access** follows the connected Prince George network from the site centre or a picked point. Choose 5, 10, 15 or 20 minutes walking at 4.8 km/h or cycling at 15 km/h. The map and GeoJSON include reachable nodes and complete links, even beyond the site.
+The Access indicators measure straight-line distances from the centre of each footprint’s bounding box to mapped stops, trees and municipal parks or open spaces. **Travel access** follows the connected Prince George network from the site centre or a picked point. Choose 5, 10, 15 or 20 minutes walking at 4.5 km/h or cycling at 15 km/h. The map and GeoJSON include reachable nodes and complete links, even beyond the site.
 
 The network respects mapped mode and direction rules. The model allows a straight walk of up to 150 m to reach the starting node. It counts a destination only if the remaining time covers the final walk, up to 100 m for retail, service and education records or 50 m for mapped stops. Grades, traffic, turn restrictions, delays and schedules are excluded. Stop access is unverified.
 

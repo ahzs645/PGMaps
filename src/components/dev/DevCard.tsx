@@ -10,6 +10,17 @@ export type DevSubpage = {
   href: string
 }
 
+/** The headings of Urban studio's tools list. */
+export const URBAN_GROUPS = ['Land and buildings', 'Travel and streets', 'Environment', 'Maps and data'] as const
+export type UrbanTool = {
+  group: (typeof URBAN_GROUPS)[number]
+  /** Words people may search for that the title and description lack. */
+  terms: string
+  /** When the list should open one part of the tool, under its own name. */
+  label?: string
+  href?: string
+}
+
 export type DevEntry = {
   title: string
   description: string
@@ -21,6 +32,8 @@ export type DevEntry = {
   detail?: string
   relatedLink?: DevSubpage
   subpages?: DevSubpage[]
+  /** Where Urban studio lists this tool. Its search finds every entry, listed or not. */
+  urban?: UrbanTool[]
 }
 
 /** Stretch the main link over the card, keeping secondary links above it. */

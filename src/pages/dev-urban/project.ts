@@ -48,8 +48,11 @@ export const studioCodec = createProjectCodec<StudioProject>(
   { id: (project) => project.name },
 )
 
-export function localStudioProjects(storage: ProjectStoragePort) {
-  return createProjectCollectionStore(studioCodec, storage, 'pgmaps:urban-studio:v1', { skipInvalid: false })
+export const OLDER_SAVES_KEY = 'pgmaps:urban-studio:v1'
+
+/** Saves from before the studio kept them in IndexedDB (`state/library.ts`). Only read, to copy them over. */
+export function olderStudioProjects(storage: ProjectStoragePort) {
+  return createProjectCollectionStore(studioCodec, storage, OLDER_SAVES_KEY, { skipInvalid: false })
 }
 
 function buildingAttributes(props: Record<string, unknown>, record: number) {

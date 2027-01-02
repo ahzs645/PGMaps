@@ -1,5 +1,5 @@
 import { usePictureLight } from '@/lib/theme/picture'
-import { memo, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
@@ -152,13 +152,7 @@ export function useAirArchive({ map, network }: { map: MapLibre | null; network:
   return { network, sites, current, status, inspect, retry: () => setDirectory(undefined) }
 }
 
-const SiteOptions = memo(function SiteOptions({ sites }: { sites: ArchiveSite[] }) {
-  return sites.map((site) => (
-    <option value={site.id} key={site.id}>
-      {site.name} · {site.id}
-    </option>
-  ))
-})
+const siteOption = (site: ArchiveSite) => ({ value: site.id, label: site.name + ' · ' + site.id })
 
 function SitePicker({ sites, current, inspect }: ReturnType<typeof useAirArchive>) {
   const [term, setTerm] = useState('')
@@ -168,6 +162,13 @@ function SitePicker({ sites, current, inspect }: ReturnType<typeof useAirArchive
       ? sites.filter((site) => [site.id, site.name, site.region].some((value) => value.toLowerCase().includes(query)))
       : sites
   }, [term, sites])
+  // A network has thousands of sites. Build their options once per search, not on every render.
+  const options = useMemo(() => {
+    const listed = matches.map(siteOption)
+    const extra = current && !matches.includes(current) ? [siteOption(current)] : []
+    const prompt = matches.length ? 'Choose a site · ' + matches.length : 'No matching sites'
+    return [{ value: '', label: prompt }, ...extra, ...listed]
+  }, [matches, current])
   return (
     <>
       <SearchInput
@@ -185,11 +186,8 @@ function SitePicker({ sites, current, inspect }: ReturnType<typeof useAirArchive
         label="Inspect an archived station"
         value={current?.id ?? ''}
         onChange={(event) => inspect(event.target.value)}
-      >
-        <option value="">{matches.length ? 'Choose a site · ' + matches.length : 'No matching sites'}</option>
-        {current && !matches.includes(current) && <option value={current.id}>{current.name}</option>}
-        <SiteOptions sites={matches} />
-      </SelectField>
+        options={options}
+      />
       {current && (
         <div className="rounded-md border p-2">
           <ArchiveDetails site={current} />

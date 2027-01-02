@@ -326,6 +326,10 @@ export function useAccess({ study, active, onDraw, context, unavailable }: Acces
             George.
           </p>
         )}
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <ExternalLink href="/dev/access">City access by block</ExternalLink>
+          <ExternalLink href="/dev/sidewalks">Sidewalk gaps</ExternalLink>
+        </div>
       </CollapsibleSection>
     ),
     layers: result && <AccessLayers result={result} fit={fit} />,

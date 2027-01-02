@@ -59,21 +59,21 @@ describe('travel to mapped destinations', () => {
     const tree = vi.spyOn(model.graph, 'tree')
     const resolve = network.prepare(civic, 'walk', 10)
     const partial = resolve(undefined, { retail: null, education: inventory.education })
-    expect(partial.metadata.destination_counts).toMatchObject({ retail: null, education: 10, stops: null })
+    expect(partial.metadata.destination_counts).toMatchObject({ retail: null, education: 8, stops: null })
     const complete = resolve(stops, inventory)
     expect(tree).toHaveBeenCalledTimes(1)
     expect(complete.streets).toBe(partial.streets)
     expect(complete.metadata.destination_counts).toEqual({
-      retail: 64,
-      education: 10,
-      child_care: 7,
-      school_k12: 2,
+      retail: 57,
+      education: 8,
+      child_care: 6,
+      school_k12: 1,
       post_secondary: 1,
-      stops: 25,
+      stops: 24,
     })
-    expect(complete.destinations.features).toHaveLength(99)
+    expect(complete.destinations.features).toHaveLength(89)
     expect(complete.groups.retail[0].properties.name).toBe('Prince George Foundry')
-    expect(complete.groups.education[0].properties.arrival_min).toBeCloseTo(1.70891, 4)
+    expect(complete.groups.education[0].properties.arrival_min).toBeCloseTo(1.82284, 4)
     const { metadata } = travelAccess(model, civic, 'bike', 10, stops, inventory)
     expect(metadata.destination_counts).toMatchObject({ retail: 136, education: 34, stops: 104 })
   })
@@ -84,7 +84,7 @@ describe('travel to mapped destinations', () => {
     const library = result.groups.retail[0].properties
     expect(library.name).toBe('Geoffrey R Weller Library')
     expect(library.final_walk_m).toBeCloseTo(50.744, 2)
-    expect(library.final_walk_min).toBeCloseTo(library.final_walk_m / 80)
+    expect(library.final_walk_min).toBeCloseTo(library.final_walk_m / 75)
     const entry = result.points.features.find((f) => f.properties?.kind === 'entry')!.properties!
     const route = model.graph.route(entry.node, library.node, 'bike', {
       alpha: 0,
@@ -97,11 +97,11 @@ describe('travel to mapped destinations', () => {
     })!
     expect(library.network_m).toBeCloseTo(route.cost)
     expect(library.arrival_min).toBeCloseTo(
-      (result.metadata.origin_gap_m + library.final_walk_m) / 80 + route.cost / 250,
+      (result.metadata.origin_gap_m + library.final_walk_m) / 75 + route.cost / 250,
     )
-    expect(library.arrival_min).toBeGreaterThan(3.5)
-    expect(library.arrival_min).toBeLessThan(3.51)
-    expect(travelAccess(model, campus, 'bike', 3.5, stops, inventory).metadata.destination_counts.retail).toBe(0)
+    expect(library.arrival_min).toBeGreaterThan(3.57)
+    expect(library.arrival_min).toBeLessThan(3.6)
+    expect(travelAccess(model, campus, 'bike', 3.57, stops, inventory).metadata.destination_counts.retail).toBe(0)
     expect(travelAccess(model, campus, 'walk', 5, stops, inventory).metadata.destination_counts).toMatchObject({
       retail: 0,
       education: 0,
@@ -116,7 +116,7 @@ describe('travel to mapped destinations', () => {
         [model.graph.nodeLon(p.node), model.graph.nodeLat(p.node)],
         geometry.coordinates,
       ])
-      expect(connector.properties?.minutes).toBeCloseTo(p.final_walk_m / 80)
+      expect(connector.properties?.minutes).toBeCloseTo(p.final_walk_m / 75)
     }
   })
 
@@ -140,7 +140,7 @@ describe('travel to mapped destinations', () => {
     expect(distance).toBeGreaterThan(100)
     const result = travelAccess(model, civic, 'bike', 10, undefined, { retail: null, education: [offNetwork] })
     const node = result.points.features.find((f) => f.properties?.node === snap.node)!
-    expect(node.properties?.arrival_min + distance / 80).toBeLessThan(10)
+    expect(node.properties?.arrival_min + distance / 75).toBeLessThan(10)
     expect(result.metadata.destination_counts.education).toBe(0)
   })
 })

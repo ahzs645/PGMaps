@@ -10,6 +10,7 @@ vi.mock('./data', () => ({
   CIVIC_BOUNDS: [1, 2, 1.002, 2.002],
   ROOF_BOUNDS: [1, 2, 1.002, 2.002],
   loadRoofs: vi.fn(),
+  loadDowntown: vi.fn(),
   loadCivic: vi.fn(),
   loadContext: vi.fn(),
 }))

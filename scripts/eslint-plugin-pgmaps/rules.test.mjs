@@ -54,6 +54,23 @@ run(
 )
 
 run(
+  'select-option-elements',
+  [
+    '<SelectField label="Zone">{zoneOptions(true)}</SelectField>',
+    '<SelectField>{rows.map((r) => <option key={r}>{r}</option>)}</SelectField>',
+    '<StyledSelect><Fragment><option /></Fragment></StyledSelect>',
+    '<SelectField label={<Hint />} hintAction={<Info />}><option /></SelectField>',
+    '<Panel><ZoneOptions /></Panel>',
+  ],
+  [
+    '<SelectField><ZoneOptions /></SelectField>',
+    '<StyledSelect>{open && <SiteOptions sites={sites} />}</StyledSelect>',
+    '<SelectField><optgroup label="A">{rows.map((r) => <Row key={r} />)}</optgroup></SelectField>',
+    '<SelectField><><Options /></></SelectField>',
+  ],
+)
+
+run(
   'maplibre-namespace-import',
   [
     "import * as maplibregl from 'maplibre-gl'",

@@ -41,6 +41,12 @@ export const studioPanels = [
   { key: 'services', label: 'Nearby services', views: ['scan'], terms: 'shops schools transit stops' },
   { key: 'sightlines', label: 'Sightlines', views: ['scan'], terms: 'line of sight visibility' },
   { key: 'constraints', label: 'Site constraints', views: ['scan'], terms: 'flood hazard wildfire planning areas' },
+  {
+    key: 'zoning',
+    label: 'Zoning check',
+    views: ['scan'],
+    terms: 'bylaw 7850 height limit density coverage floor area ratio legal findings report zone rules',
+  },
   { key: 'utilities', label: 'Underground utilities', views: ['street'], terms: 'pipes' },
   { key: 'width', label: 'Width checks', views: ['street'], terms: 'allowance' },
   { key: 'lighting', label: 'Lighting', views: ['landform'], terms: 'hillshade azimuth' },

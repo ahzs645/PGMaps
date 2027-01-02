@@ -1,7 +1,7 @@
 import intersect from '@turf/intersect'
 import { geometryBounds, polygonAreaMeters, polygonBounds, polygonBoxCoverage } from '@pgmaps/geo-toolkit/calculations'
 import { createFootprintClipper } from '@pgmaps/geo-toolkit/planning'
-import type { BBox, SiteBuilding, Study, UrbanScenario } from './types'
+import { CITY_OUTLINE, type BBox, type SiteBuilding, type Study, type UrbanScenario } from './types'
 
 export function boundsPolygon([west, south, east, north]: BBox): GeoJSON.Polygon {
   return {
@@ -62,6 +62,8 @@ export function inventoryNote(scenario: UrbanScenario) {
       : 'Blank site · Place a block or draw a footprint to start.'
   if (source.startsWith('PG Maps LiDAR'))
     return 'UNBC · LiDAR roof candidates are unverified and can include parts of the same building.'
+  if (source === CITY_OUTLINE)
+    return 'Downtown · City building outlines and reported heights. Floors and years are unknown.'
   if (source.startsWith('City of Prince George'))
     return 'City civic facilities only. Year is the installation date. Heights and floors are unknown.'
   return `${source} · Only intersecting buildings count toward this site.`
