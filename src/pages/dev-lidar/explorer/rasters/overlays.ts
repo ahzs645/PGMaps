@@ -55,6 +55,11 @@ export function tileNumber(index: number, side: number) {
   return (side - 1 - Math.floor(index / side)) * side + (index % side) + 1
 }
 
+/** Where a tile lies among the cells of its sheet. The reverse of `tileNumber`. */
+export function tileCell(tile: number, side: number) {
+  return (side - 1 - Math.floor((tile - 1) / side)) * side + ((tile - 1) % side)
+}
+
 export function tileProduct(cloud: Cloud, key: TileMetric = 'n_trees', mode: TileMode = 'fm'): Product {
   const tiles = cloud.tiles!
   const side = tileSide(tiles)

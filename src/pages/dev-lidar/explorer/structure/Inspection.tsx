@@ -1,31 +1,33 @@
-import { ChevronLeft, ChevronRight, CornerLeftUp, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CornerLeftUp, Focus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { KeyValueRows } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
 import { NumberField } from '@/components/ui/form-field'
 import { num } from '../viewState'
 import { ACTION, SELECT } from '../DisplayControls'
+import { PickedCard } from './LayerFile'
 import { axisLength, faceArea, volume, type Mode, type XYZ } from './model'
 import type { Selection } from './geometry'
 
 const xyz = (p: XYZ) => p.map((n) => num(n, 4)).join(', ')
 const value = (n: number | null, digits = 2) => (n === null ? '—' : num(n, digits))
 const tileButton = 'size-8 shrink-0 touch:size-10'
+/** The card of a picked tree, with the cylinder or face that was pressed. */
 export function Inspection({
   mode,
   selection,
   pick,
+  synthetic,
+  isolated,
+  isolate,
 }: {
   mode: Mode
-  selection: Selection | null
+  selection: Selection
   pick: (next: Selection | null) => void
+  synthetic: boolean
+  isolated: boolean
+  isolate: (on: boolean) => void
 }) {
-  if (!selection)
-    return (
-      <p className="p-4 text-xs text-muted-foreground">
-        Select a tree in the table or pick a branch or face in the scene to inspect its geometry.
-      </p>
-    )
   const { tree, index } = selection
   const mesh = mode === 'mesh' ? tree.mesh : undefined
   const count = mesh ? mesh.faces.length : tree.cylinders.length
@@ -34,21 +36,13 @@ export function Inspection({
   const face = mesh && index !== null ? mesh.faces[index] : null
   const label = mesh ? 'Face' : 'Cylinder'
   return (
-    <section className="space-y-3 border-b p-3 text-xs" aria-label="Tree inspection">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="min-w-0 break-all text-sm font-semibold" role="status">
-          Tree {tree.id}
-        </h3>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Clear tree selection"
-          className={tileButton}
-          onClick={() => pick(null)}
-        >
-          <X />
-        </Button>
-      </div>
+    <PickedCard
+      label="Tree inspection"
+      title={<span className="break-all">Tree {tree.id}</span>}
+      synthetic={synthetic}
+      closeLabel="Clear tree selection"
+      onClose={() => pick(null)}
+    >
       <StatGroup
         variant="tiles"
         size="sm"
@@ -130,8 +124,8 @@ export function Inspection({
               { label: 'Radius', value: num(c.radius * 100, 3) + ' cm' },
               { label: 'Axis length', value: num(axisLength(c), 4) + ' m' },
               { label: 'Cylinder volume', value: num(volume(c), 6) + ' m³' },
-              { label: 'Start XYZ (m)', value: xyz(c.start) },
-              { label: 'End XYZ (m)', value: xyz(c.end) },
+              { label: 'Start in file (m)', value: xyz(c.start) },
+              { label: 'End in file (m)', value: xyz(c.end) },
             ]}
           />
         </>
@@ -152,6 +146,17 @@ export function Inspection({
             : 'Pick a branch to see its length, radius, endpoints and parent cylinder.'}
         </p>
       )}
-    </section>
+      <Button
+        variant={isolated ? 'secondary' : 'outline'}
+        size="field"
+        touchSize="default"
+        className={ACTION + ' w-full'}
+        aria-pressed={isolated}
+        onClick={() => isolate(!isolated)}
+      >
+        <Focus aria-hidden />
+        {isolated ? 'Show other trees' : 'Show only this tree'}
+      </Button>
+    </PickedCard>
   )
 }

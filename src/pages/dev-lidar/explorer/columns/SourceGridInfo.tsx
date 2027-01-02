@@ -21,8 +21,8 @@ export function SourceGridInfo({ cloud, summary }: { cloud: Cloud; summary: Sour
         {num(grid.width)} × {num(grid.height)} columns · {num(band_count)} height bands
       </p>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        {num(size, 3)} m cubes above the digital terrain model (DTM). Counts come from the full processing run. Sample
-        filters apply only in the sample view.
+        {num(size, 3)} m cubes above the digital terrain model (DTM). Counts come from the full processing run. Filters
+        on the returns leave them unchanged.
       </p>
       <KeyValueRows
         rows={[

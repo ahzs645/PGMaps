@@ -44,7 +44,6 @@ function render(data = cloud) {
     select: vi.fn(),
     open: vi.fn(),
     onDownload: vi.fn(),
-    onStyles: vi.fn(),
     plots: ['3792', '3793', '1-19'],
   }
   function Host() {
@@ -75,7 +74,7 @@ afterEach(() => {
 })
 
 it('reports source, loaded and filtered counts separately and wires the primary actions', () => {
-  const { button, press, select, open, onDownload, onStyles } = render()
+  const { button, press, select, open, onDownload } = render()
   expect(view.root.findAllByType('dd').map((dd) => dd.children.join(''))).toEqual(
     expect.arrayContaining(['24,348,492', '2']),
   )
@@ -88,16 +87,12 @@ it('reports source, loaded and filtered counts separately and wires the primary 
   expect(description().props.hidden).toBe(true)
   press('Show more')
   expect(description().props.hidden).toBe(false)
-  press('Browse plots')
-  expect(open).toHaveBeenCalledWith('catalog')
   press('Open Post-thinning · 10 May 2025')
   expect(select).toHaveBeenCalledWith('3793')
   press('Compare dates')
   expect(open).toHaveBeenCalledWith('dates')
   press('Data & export')
-  press('Display settings')
   expect(onDownload).toHaveBeenCalledOnce()
-  expect(onStyles).toHaveBeenCalledOnce()
   press('Explore processing steps')
   expect(open).toHaveBeenCalledWith('methods')
   expect(view.root.findAllByProps({ title: 'Structural metrics' })).toHaveLength(0)

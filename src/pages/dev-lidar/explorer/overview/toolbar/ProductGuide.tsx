@@ -3,10 +3,10 @@ import { useId, useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { ResultRow } from '@/components/ui/result-list'
-import type { ExplorerView } from '../../ExplorerViews'
+import { STACKED } from '../../layerActions'
 import { TILE_METRICS, TILE_SIZE_M } from '../../tileMetrics'
 import type { SceneController } from '../../useScene'
-import { HOME, num } from '../../viewState'
+import { num } from '../../viewState'
 import { surveyGrids } from './choices'
 
 interface ProductAction {
@@ -17,21 +17,15 @@ interface ProductAction {
   onSelect: () => void
 }
 
-/** The direct menu and the guide must open the same products, regardless of the active point filters. */
-export function useSurveyProducts(c: SceneController, open: (view: ExplorerView) => void) {
-  const { cloud } = c
+/** What 3Dtrees made from the full survey. `show` turns a product on by the name of its layer. */
+export function useSurveyProducts({ cloud }: SceneController, show: (layer: string) => void) {
   const grids = useMemo(() => surveyGrids(cloud), [cloud])
   const actions: ProductAction[] = grids.map(({ key, label, detail }) => ({
     id: key,
     label,
     detail,
     icon: <Mountain className="size-4" />,
-    onSelect: () => {
-      open('points')
-      c.setRuler(null)
-      if (c.camera.elevation <= 0) c.setCamera({ ...c.camera, elevation: HOME.elevation })
-      c.patch({ sheet: key, hidePoints: true })
-    },
+    onSelect: () => show(STACKED[key]!),
   }))
   if (cloud.voxels) {
     actions.push({
@@ -43,7 +37,7 @@ export function useSurveyProducts(c: SceneController, open: (view: ExplorerView)
         num(cloud.voxels.summary.voxel_size_m[0], 3) +
         ' m sides. Counts show returns per cube. Heights start at the local terrain surface. Gaps have unknown coverage.',
       icon: <Boxes className="size-4" />,
-      onSelect: () => open('counts'),
+      onSelect: () => show('source'),
     })
   }
   if (cloud.tiles?.length) {
@@ -58,7 +52,7 @@ export function useSurveyProducts(c: SceneController, open: (view: ExplorerView)
         TILE_METRICS.length +
         ' structural measurements and compare tree estimates from ForestMamba and SegmentAnyTree.',
       icon: <Grid2X2 className="size-4" />,
-      onSelect: () => open('tiles'),
+      onSelect: () => show('tiles'),
     })
   }
   return { actions, hasGrids: grids.length > 0 }

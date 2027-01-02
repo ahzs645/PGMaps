@@ -113,7 +113,7 @@ describe('Comparison of survey dates', () => {
 })
 
 describe('Collection navigation', () => {
-  it('opens the nearest footprint or the full catalogue without exposing unrelated surveys', async () => {
+  it('opens the nearest footprint without exposing unrelated surveys', async () => {
     const select = vi.fn(),
       open = vi.fn()
     const core = { ...pre, crs: 3157, id: '1-19' }
@@ -124,12 +124,10 @@ describe('Collection navigation', () => {
     })
     const root = renderer!.root
     expect(root.findAllByType('a')).toHaveLength(0)
-    const [catalogue, nearest, ...more] = root.findAllByType('button')
+    const [nearest, ...more] = root.findAllByType('button')
     expect(more).toHaveLength(2)
     await act(async () => nearest.props.onClick())
     expect(select).toHaveBeenCalledWith('4-12')
-    await act(async () => catalogue.props.onClick())
-    expect(open).toHaveBeenCalledWith('catalog')
     await act(async () => renderer!.unmount())
   })
   it('links to a missing record and only offers comparison once both records are available', async () => {

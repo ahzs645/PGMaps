@@ -5,7 +5,7 @@ import type { SceneGeometry } from '@pgmaps/geo-toolkit/visualizations/react'
 import { resolveRamp, type Attribute, type Channel, type Ramp, type Range } from './attributes'
 import type { Cloud, Coordinates, Segmentation } from './cloud'
 
-export type SceneMode = 'points' | 'voxels' | 'surface' | 'tiles'
+export type SceneMode = 'points' | 'voxels' | 'surface'
 /** Everything one scene can show together. Raster sheets and reference images sit below these. */
 export const LAYER_KINDS = ['points', 'voxels', 'surface'] as const
 export type LayerKind = (typeof LAYER_KINDS)[number]

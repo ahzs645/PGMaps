@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import {
-  ArrowLeft,
   Workflow,
   Boxes,
   Layers3,
@@ -13,7 +12,6 @@ import {
   Download,
   Grid2X2,
   LockKeyhole,
-  SlidersHorizontal,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,7 +35,6 @@ interface Props {
   plots: readonly string[]
   select: (id: string) => void
   open: (view: ExplorerView) => void
-  onStyles: () => void
   onDownload: () => void
 }
 
@@ -93,11 +90,6 @@ function Introduction({
   return (
     <header className="space-y-2.5 border-b bg-gradient-to-b from-teal-50/70 to-background px-4 pb-3 pt-2 text-xs dark:from-teal-950/30">
       <div className="flex flex-wrap items-center justify-between gap-x-1">
-        {source && details.processingSteps && (
-          <TextButton className={accent + ' min-h-8 touch:min-h-10'} onClick={() => open('catalog')}>
-            <ArrowLeft aria-hidden className="size-3.5" /> Browse plots
-          </TextButton>
-        )}
         {source ? (
           <ExternalLink href={source.record} className={accent + ' min-h-8 touch:min-h-10'}>
             <Database aria-hidden className="size-3.5" />
@@ -231,7 +223,7 @@ function Summary({ details, c, open }: Pick<Props, 'c' | 'open'> & { details: Su
 }
 
 /** The host owns the resizable frame. Only the content scrolls, keeping both primary actions available. */
-export function DatasetOverview({ c, select, plots, open, onStyles, onDownload }: Props) {
+export function DatasetOverview({ c, select, plots, open, onDownload }: Props) {
   const details = surveyDetails(c.cloud)
   return (
     <section aria-label="Dataset overview" className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -311,10 +303,6 @@ export function DatasetOverview({ c, select, plots, open, onStyles, onDownload }
         >
           <Download aria-hidden className="[@container(max-width:16.5rem)]:hidden" />
           Data &amp; export
-        </Button>
-        <Button size="sm" variant="outline" touchSize="default" className="flex-auto gap-1.5 px-2" onClick={onStyles}>
-          <SlidersHorizontal aria-hidden className="[@container(max-width:16.5rem)]:hidden" />
-          Display settings
         </Button>
       </div>
     </section>

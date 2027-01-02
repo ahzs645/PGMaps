@@ -2,7 +2,7 @@ import { act, create } from 'react-test-renderer'
 import { expect, it, onTestFinished } from 'vitest'
 import { provideWindowTimers } from '@/lib/testing/windowTimers'
 import type { Cloud } from './cloud'
-import { ScenePanel } from './ScenePanel'
+import { PointSettings } from './LayerSettings'
 import { sceneCsv } from './sceneExport'
 import { validateViewCode } from './overview/share/shareView'
 import { useScene, type SceneController } from './useScene'
@@ -104,7 +104,7 @@ it('dims each low ForestMamba return independently and preserves IDs, visibility
   const csv = await sceneCsv(start).text()
   expect(start.s.dimLowScores).toBe(false)
   expect(start.share()).not.toContain('dimLowScores')
-  const panel = () => <ScenePanel c={read()} onSection={() => undefined} />
+  const panel = () => <PointSettings c={read()} />
   let view!: ReturnType<typeof create>
   act(() => {
     view = create(panel())

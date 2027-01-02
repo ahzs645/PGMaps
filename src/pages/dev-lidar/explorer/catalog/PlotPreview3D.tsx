@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react'
-import { ArrowUpRight, LoaderCircle, RotateCcw } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { LoaderCircle, RotateCcw } from 'lucide-react'
 import { PointScene, type PointSceneProps, type SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Button } from '@/components/ui/button'
-import { PanelDialog } from '@/components/ui/dialog-shell'
 import { StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { channelFor, pointColors, resolveRamp } from '../attributes'
@@ -20,11 +19,12 @@ interface Props {
   plot: CatalogPlot
   cloud: Cloud
   survey?: LocalSurvey
-  onClose: () => void
-  onOpen: () => void
+  /** Shown in the scene's place until the points are ready. */
+  placeholder?: ReactNode
 }
 
 const limit = 40000
+const BOX = 'relative h-48 overflow-hidden rounded-lg bg-[#02090e] text-white'
 
 /** Keep the same measured rows for every colour mode, camera and pick. */
 function sample(cloud: Cloud) {
@@ -54,7 +54,7 @@ function sample(cloud: Cloud) {
 
 function Unavailable() {
   return (
-    <p role="alert" className="p-4 text-sm">
+    <p role="alert" className="rounded-lg border p-3 text-sm">
       This plot has no point preview available.
     </p>
   )
@@ -88,6 +88,33 @@ function PreviewScene({ cloud }: { cloud: Cloud }) {
   const count = num(points.rows.length) + ' of ' + num(cloud.ids.length) + ' loaded returns'
   return (
     <>
+      <div className={BOX}>
+        <PointScene
+          label={cloud.label + (model ? ' by ' + model.label + ' tree ID' : ' by height above ground')}
+          camera={camera}
+          onCameraChange={move}
+          bounds={points.bounds}
+          positions={points.positions}
+          colors={trees?.colors ?? points.colors}
+          fieldOfView={60}
+          backgroundTop="#24596a"
+          background="#02090e"
+          requireZoomModifier
+          gesturePreview
+          eyeDomeLighting={edl}
+          selected={picked}
+          onPick={pick}
+        />
+        {row !== null && (
+          <p
+            role="status"
+            className="pointer-events-none absolute inset-x-2 bottom-2 w-fit max-w-[calc(100%-1rem)] rounded-md bg-[#0b1821]/90 px-2 py-1.5 text-xs tabular-nums"
+          >
+            Return {num(cloud.ids[row])} · {num(cloud.positions[3 * row + 2], 2)} m
+            {tree !== null && (tree < 0 ? ' · Unassigned' : ' · Tree ID ' + tree)}
+          </p>
+        )}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl
           label="Preview colour"
@@ -130,33 +157,6 @@ function PreviewScene({ cloud }: { cloud: Cloud }) {
           </Button>
         </div>
       </div>
-      <div className="relative h-[clamp(12rem,45dvh,26rem)] overflow-hidden rounded-lg bg-[#02090e] text-white">
-        <PointScene
-          label={cloud.label + (model ? ' by ' + model.label + ' tree ID' : ' by height above ground')}
-          camera={camera}
-          onCameraChange={move}
-          bounds={points.bounds}
-          positions={points.positions}
-          colors={trees?.colors ?? points.colors}
-          fieldOfView={60}
-          backgroundTop="#24596a"
-          background="#02090e"
-          requireZoomModifier
-          gesturePreview
-          eyeDomeLighting={edl}
-          selected={picked}
-          onPick={pick}
-        />
-        {row !== null && (
-          <p
-            role="status"
-            className="pointer-events-none absolute inset-x-2 bottom-2 w-fit max-w-[calc(100%-1rem)] rounded-md bg-[#0b1821]/90 px-2 py-1.5 text-xs tabular-nums"
-          >
-            Return {num(cloud.ids[row])} · {num(cloud.positions[3 * row + 2], 2)} m
-            {tree !== null && (tree < 0 ? ' · Unassigned' : ' · Tree ID ' + tree)}
-          </p>
-        )}
-      </div>
       {model ? (
         <div className="flex flex-wrap items-center gap-2">
           <StyledSelect
@@ -184,72 +184,58 @@ function PreviewScene({ cloud }: { cloud: Cloud }) {
         </div>
       )}
       <p className="text-muted-foreground tabular-nums">
-        {count} shown{cloud.sourceCount > cloud.ids.length && ' · ' + num(cloud.sourceCount) + ' source returns'}.
+        {count} shown. Drag to orbit, pick a return to read it, and zoom with Ctrl or ⌘ + scroll, pinch or +/−.
       </p>
     </>
   )
 }
 
-function RequestedPlot({ plot, survey }: Pick<Props, 'plot' | 'survey'>) {
+export function PreviewPlaceholder({ children }: { children?: ReactNode }) {
+  return (
+    <div className={BOX}>
+      <div className="flex h-full justify-center opacity-70">{children}</div>
+      <p
+        role="status"
+        className="absolute inset-x-2 bottom-2 flex w-fit items-center gap-2 rounded-md bg-[#0b1821]/90 px-2 py-1.5 text-xs"
+      >
+        <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
+        Loading 3D preview…
+      </p>
+    </div>
+  )
+}
+
+function RequestedPlot({ plot, survey, placeholder }: Omit<Props, 'cloud'>) {
   const { cloud, error, retry } = usePlot(plot.id, survey)
   if (error)
     return (
-      <div role="alert" className="space-y-3 p-4">
+      <div role="alert" className="space-y-2 rounded-lg border p-3">
         <p>Could not load the point preview for {plot.label}.</p>
         <Button size="sm" variant="outline" onClick={retry}>
           Retry preview
         </Button>
       </div>
     )
-  if (!cloud)
-    return (
-      <p role="status" className="flex items-center gap-2 p-4">
-        <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
-        Loading plot preview…
-      </p>
-    )
+  if (!cloud) return <PreviewPlaceholder>{placeholder}</PreviewPlaceholder>
   return cloud.id === plot.id ? <PreviewScene cloud={cloud} /> : <Unavailable />
 }
 
-/** Mounted only by the explicit Preview 3D action. The catalogue itself stays static. */
-export function PlotPreview3D({ plot, cloud, survey, onClose, onOpen }: Props) {
+/** Mounted for the selected plot only. Switching plots unmounts it, which stops the worker still reading the last one. */
+export function PlotPreview3D({ plot, cloud, survey, placeholder }: Props) {
   const current = plot.id === cloud.id && !cloud.local && !cloud.detailTile
   const available =
     plot.id === NAZKO ? survey?.overview : isRevelstoke(plot.id) ? survey?.pair?.[plot.id] : PLOTS.includes(plot.id)
   return (
-    <PanelDialog
-      title="3D preview"
-      subtitle={plot.label}
-      size="md"
-      closeLabel="Close 3D preview"
-      onClose={onClose}
-      onOpenEffect={() => undefined}
-      bodyClassName="space-y-3 text-xs workspace-sm:p-4"
-      footer={
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-36 flex-1 text-[11px] leading-relaxed text-muted-foreground">
-            Drag to orbit. Pick a return to inspect it. Use Ctrl or ⌘ + scroll, pinch or +/− to zoom.
-          </p>
-          <Button
-            size="field"
-            touchSize="default"
-            className={ACTION + ' bg-teal-700 text-white hover:bg-teal-800'}
-            onClick={onOpen}
-          >
-            Open Points <ArrowUpRight />
-          </Button>
-        </div>
-      }
-    >
+    <div className="space-y-2 text-xs">
       <ErrorBoundary key={plot.id} fallback={<Unavailable />}>
         {current ? (
           <PreviewScene cloud={cloud} />
         ) : available ? (
-          <RequestedPlot plot={plot} survey={survey} />
+          <RequestedPlot plot={plot} survey={survey} placeholder={placeholder} />
         ) : (
           <Unavailable />
         )}
       </ErrorBoundary>
-    </PanelDialog>
+    </div>
   )
 }

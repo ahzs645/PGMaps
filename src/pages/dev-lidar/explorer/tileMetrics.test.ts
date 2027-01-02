@@ -103,9 +103,7 @@ describe('Finding and reopening views', () => {
     plot.elevation = new Float64Array([254, 257])
     const entries = viewChoices(plot, ['3792', '3793'])
     expect(
-      entries.filter((v) =>
-        ['rasters', 'methods', 'dates', 'tiles', 'counts', 'catalog', 'boundaries'].includes(v.view),
-      ),
+      entries.filter((v) => ['rasters', 'methods', 'dates', 'tiles', 'counts', 'boundaries'].includes(v.view)),
     ).toEqual([])
     expect(entries.filter((v) => v.group === 'Prediction layers' || v.field === 'terrain')).toEqual([])
     expect(searchViews(entries, 'above minimum').map((v) => v.attribute)).toEqual(['height'])
