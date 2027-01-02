@@ -1,10 +1,8 @@
-import type { ReactNode } from 'react'
 import { act, create, type ReactTestInstance } from 'react-test-renderer'
 import { afterEach, expect, it, vi } from 'vitest'
 import { provideWindowTimers } from '@/lib/testing/windowTimers'
 import { StyledSelect } from '@/components/ui/form-field'
 import { PointScene, type PointSceneProps } from '@pgmaps/geo-toolkit/visualizations/react'
-import { PanelDialog } from '@/components/ui/dialog-shell'
 import { NAZKO, type Cloud } from '../cloud'
 import { usePlot } from '../usePlot'
 import type { CatalogPlot } from './catalogData'
@@ -12,14 +10,6 @@ import { PlotPreview3D } from './PlotPreview3D'
 
 provideWindowTimers()
 
-vi.mock('@/components/ui/dialog-shell', () => ({
-  PanelDialog: ({ children, footer }: { children: ReactNode; footer: ReactNode }) => (
-    <>
-      {children}
-      {footer}
-    </>
-  ),
-}))
 vi.mock('@pgmaps/geo-toolkit/visualizations/react', () => ({ PointScene: () => null }))
 vi.mock('../usePlot', () => ({ PLOTS: ['1-19'], usePlot: vi.fn() }))
 
@@ -69,7 +59,7 @@ const button = (name: string) =>
 const status = () => view.root.findByProps({ role: 'status' }).children.join('')
 const read = (node: ReactTestInstance): string =>
   node.children.map((child) => (typeof child === 'string' ? child : read(child))).join('')
-const props = () => ({ plot: plot(), cloud: fixture(), onClose: vi.fn(), onOpen: vi.fn() })
+const props = () => ({ plot: plot(), cloud: fixture() })
 afterEach(() => {
   act(() => view?.unmount())
   vi.resetAllMocks()
@@ -106,11 +96,6 @@ it('reuses the loaded plot, keeps the camera and pick across tree models, and gu
   act(() => button('Height').props.onClick())
   expect(scene().colors).toBe(first.colors)
   expect(usePlot).not.toHaveBeenCalled()
-  expect(handlers.onOpen).not.toHaveBeenCalled()
-  act(() => button('Open Points').props.onClick())
-  expect(handlers.onOpen).toHaveBeenCalledOnce()
-  act(() => view.root.findByType(PanelDialog).props.onClose())
-  expect(handlers.onClose).toHaveBeenCalledOnce()
 })
 
 it('bounds GPU rows, picks the original return and disables Trees with no assigned samples', () => {
@@ -133,16 +118,17 @@ it('bounds GPU rows, picks the original return and disables Trees with no assign
   expect(usePlot).not.toHaveBeenCalled()
 })
 
-it('requests only the selected bundled plot, reports failures and can retry without opening Points', () => {
+it('requests only the selected bundled plot, reports failures and can retry without opening the plot', () => {
   const data = props()
   const retry = vi.fn()
   const result = { cloud: null, error: null, retry }
   const loader = vi.mocked(usePlot).mockReturnValue(result)
-  const render = () => <PlotPreview3D {...data} plot={plot('1-19')} />
+  const render = () => <PlotPreview3D {...data} plot={plot('1-19')} placeholder={<i>Thumbnail</i>} />
   act(() => {
     view = create(render())
   })
-  expect(status()).toContain('Loading plot preview')
+  expect(status()).toContain('Loading 3D preview')
+  expect(read(view.root)).toContain('Thumbnail')
   expect(loader).toHaveBeenCalledExactlyOnceWith('1-19', undefined)
   loader.mockReturnValue({ ...result, error: 'Worker unavailable' })
   act(() => view.update(render()))
@@ -152,7 +138,6 @@ it('requests only the selected bundled plot, reports failures and can retry with
   loader.mockReturnValue({ ...result, cloud: { ...fixture(), id: '1-19' } })
   act(() => view.update(render()))
   expect(scene().positions).toHaveLength(12)
-  expect(data.onOpen).not.toHaveBeenCalled()
 })
 
 it('rejects unavailable and unknown plots, then loads the attached companion by its registered ID', () => {

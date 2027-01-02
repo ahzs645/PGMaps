@@ -1,6 +1,6 @@
 # Linked LiDAR cross-sections
 
-In the 3D explorer, choose **More views → Cross-section**. On the built-in inventory, [core 1-19](/dev/lidar/explorer/#plot=1-19&panel=section&axis=y&center=25&width=10) opens a 10 m east–west band. The section opens beside the 3D scene, so the scene, its layers and the plot details stay in view and follow the band. Each view uses the same survey coordinates and source IDs.
+In the 3D explorer, choose **Tools → Cross-section** or press T. On the built-in inventory, [core 1-19](/dev/lidar/explorer/#plot=1-19&panel=section&axis=y&center=25&width=10) opens a 10 m east–west band. The section opens beside the 3D scene, so the scene, its layers and the plot details stay in view and follow the band. Each view uses the same survey coordinates and source IDs.
 
 - Drag the band to move it, drag either white grip to resize it, or tap the plan outside the band to reposition it. The sliders provide the same adjustments. On the focused plan, arrow keys move the band by 0.5 m and Shift + arrows resize it.
 - On a projected grid, north is up. East–west profiles run from west to east at the chosen northing. North–south profiles run from south to north at the chosen easting. For a local grid with unknown orientation, Y is up and profiles run along X or Y. Changing direction keeps a visible pick in the band.

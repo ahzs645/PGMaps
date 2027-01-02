@@ -341,7 +341,8 @@ export function addFloor(
   }
 
   /** A room in a taller hall has a ceiling of its own, and its walls end there. A large table has a top and sides. */
-  const lids = (inner?.lids[floor] ?? []).filter(({ table }) => !table)
+  const lids = (inner?.lids[floor] ?? []).filter(({ table, open }) => !table && !open)
+  const openTops = (inner?.lids[floor] ?? []).filter(({ open }) => open)
   const tables = (inner?.lids[floor] ?? []).filter(({ table }) => table)
   const slabAt = (x: number, z: number) =>
     around.map(([dx, dz]) => slabs.at(x + dx, z + dz)).find((height) => !Number.isNaN(height)) ?? NaN
@@ -396,6 +397,14 @@ export function addFloor(
       if (foot < height - UNDER_GALLERY && areas.some((area) => within(area, toHall(hall, x, z)))) return height - 0.05
     const until = raised.find(({ hall, ends }) => ends && within(ends, toHall(hall, x, z)))
     return Math.min(top(x, z), until ? until.ends![4] + until.hall.floors[floor] + shift(x, z) : Infinity)
+  }
+  /**
+   * Where the walls with nothing over them end, by the middle of one. Such a wall ends level: by each place along it, it
+   * would slope where it meets one that goes on up.
+   */
+  const openTop = (x: number, z: number) => {
+    const open = openTops.length ? lidOver(openTops, x, z) : undefined
+    return open ? (slabAt(x, z) || slabOf(floor)) + open.height : Infinity
   }
   const raised = halls.flatMap((hall) =>
     hall.parts.flatMap((part) =>
@@ -456,6 +465,11 @@ export function addFloor(
     drawnWalls.push({ a, b, material })
     addSkirting(faces, boards, a, b, foot, out, windows)
     const openings = { windows, out }
+    const open = openTop(x, z)
+    if (open < Infinity) {
+      addWall(faces, a, b, foot, (...at) => Math.min(end(...at), open), material, openings)
+      continue
+    }
     const half: Spot = [x, a[1], z]
     const halves = material === 'plaster' && longOf(edge) < THICK ? endOf(edge) : undefined
     if (halves) {
@@ -486,7 +500,8 @@ export function addFloor(
       return [q[0] - (s * dz * off) / run, head, q[1] + (s * dx * off) / run]
     }
     // Over an outside door too there can be a window. Under the seats of a theatre it ends with the walls beside it.
-    const until: Tops = (x, z) => end(x, z, slab)
+    const open = openTop(x, z)
+    const until: Tops = (x, z) => Math.min(end(x, z, slab), open)
     for (const s of [1, -1])
       addWall(faces, corner(a, s), corner(b, s), head, until, over[s > 0 ? 0 : 1].material, {
         windows,

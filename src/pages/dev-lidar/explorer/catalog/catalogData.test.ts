@@ -4,7 +4,7 @@ import type { ForestData } from '../../forestry'
 import type { InventoryData } from '../../inventory/types'
 import { toMetric } from '@/lib/lidar/sourceGrids'
 import { NAZKO, type Cloud } from '../cloud'
-import { catalogPlots, canopyCells, inView, matchesPlot, sortPlots } from './catalogData'
+import { catalogPlots, canopyCells, matchesPlot, sortPlots } from './catalogData'
 
 const inventory: InventoryData = JSON.parse(
   readFileSync(new URL('../../inventory/inventory.generated.json', import.meta.url), 'utf8'),
@@ -60,21 +60,22 @@ describe('LiDAR plot discovery', () => {
     expect(added).toMatchObject({ id: NAZKO, count: 199717, sourceCount: 20327256, survey: 'nazko' })
     expect(added.distance).toBeGreaterThan(100000)
     expect(added.distance).toBeLessThan(250000)
-    expect(inView(added, 'pg', null)).toBe(false)
     expect(mixed.filter((p) => matchesPlot(p, 'uAv 2024-10', 'fm'))).toEqual([added])
     expect(sortPlots(mixed, 'date')[0]).toBe(added)
     const attached: Cloud = { ...active, id: NAZKO, origin: [1163611, 886089], crs: 3005, detailTile: 13 }
     expect(catalogPlots([NAZKO], attached, inventory)[0]).toMatchObject({ origin: attached.origin, count: 199717 })
   })
-  it('uses the whole footprint for viewport matches and leaves unplaced entries unlocated', () => {
-    const first = rows[0]
-    const [x, y] = first.origin!
-    expect(inView(first, 'pg', [x + 49, y + 40, x + 55, y + 55])).toBe(true)
-    expect(inView(first, 'pg', [x + 51, y + 40, x + 55, y + 55])).toBe(false)
+  it('leaves unplaced entries unlocated', () => {
     const absent = catalogPlots(cores, active, null)[0]
     expect(absent.centre).toBeNull()
     expect(absent.distance).toBeNull()
-    expect(inView(absent, 'pg', null)).toBe(false)
+  })
+  it('never takes the counts or the position of an opened file for a published plot', () => {
+    const local = { normalized: true, originZ: 0, segments: false, withheld: 0, format: 6 }
+    const file: Cloud = { ...active, local, origin: [600000, 6000000], ids: new Uint32Array(5) }
+    const listed = catalogPlots(cores, file, inventory).find((p) => p.id === '1-19')!
+    expect(listed).toMatchObject({ count: 157614, distance: null })
+    expect(listed.origin).toEqual(active.origin)
   })
   it('filters inclusive survey dates and source counts independently of the loaded sample', () => {
     const all = catalogPlots([...cores, NAZKO, '3792', '3793'], active, inventory)
@@ -103,8 +104,6 @@ describe('LiDAR plot discovery', () => {
     expect(ordered.slice(0, 2).map((p) => p.id)).toEqual(['3792', '3793'])
     expect(ordered[0]).toMatchObject({ sourceCount: 24348492, survey: '3792' })
     expect(ordered[1]).toMatchObject({ sourceCount: 36579544, survey: '3793', distance: null, companion: true })
-    expect(inView(ordered[1], '3792', null)).toBe(false)
-    expect(inView(ordered[0], 'pg', null)).toBe(false)
     expect(matchesPlot(ordered[1], 'post-thinning 2025-05-10', '')).toBe(true)
     expect(matchesPlot(ordered[0], 'forest pre 3792', '')).toBe(true)
     expect(matchesPlot(ordered[1], 'confidence 3793', 'sat')).toBe(true)

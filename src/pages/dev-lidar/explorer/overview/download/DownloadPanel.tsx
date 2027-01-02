@@ -7,7 +7,7 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
 import { downloadText } from '@/lib/download'
 import type { ExplorerView } from '../../ExplorerViews'
-import { downloadPairs } from '../../TileWorkbench'
+import { downloadPairs } from '../../rasters/tileExport'
 import { SURFACES } from '../../sceneData'
 import type { SceneController } from '../../useScene'
 import { num } from '../../viewState'
@@ -248,7 +248,7 @@ export function DownloadPanel({ c, onClose, open, download, canCapture = true }:
     views.push(['rasters', 'Raster layers'])
     if (cloud.models.length >= 2 && surveyDetails(cloud).processingSteps) views.push(['methods', 'Processing steps'])
   }
-  if (tileTable) views.push(['tiles', 'Tiles'])
+  if (tileTable) views.push(['tiles', 'Tile metrics'])
   if (loaded.sourceVoxels) views.push(['counts', 'Source voxels'])
   return (
     <PanelDialog
@@ -285,7 +285,7 @@ export function DownloadPanel({ c, onClose, open, download, canCapture = true }:
             onClick={() => download('csv')}
           />
         )}
-        {canCapture && loaded.returns > 0 && s.mode !== 'tiles' && geometry && (
+        {canCapture && loaded.returns > 0 && geometry && (
           <ExportRow
             title="Scene image"
             note={

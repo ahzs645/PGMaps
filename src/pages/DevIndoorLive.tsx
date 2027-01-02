@@ -47,7 +47,7 @@ import { useSafety } from './dev-indoor-maps/live/useSafety'
 import { useWork } from './dev-indoor-maps/live/useWork'
 import { storeyBadge, storeyName, type Storey } from './dev-indoor-maps/mapFloors'
 import { belowToolbar, mapControl, mapOptions } from './dev-indoor-maps/mobileToolbar'
-import { INDOOR_PATH } from './dev-indoor-maps/path'
+import { INDOOR_CLASSES_PATH, INDOOR_PATH } from './dev-indoor-maps/path'
 import { liveNetworkAtom, type LiveNetwork } from './dev-indoor-maps/state/live'
 import { campusAtom } from './dev-indoor-maps/state/web'
 import { useDark } from './dev-indoor-maps/useDark'
@@ -205,6 +205,11 @@ function Live({ campus, network }: { campus: Campus; network: LiveNetwork }) {
           <strong className="font-semibold text-foreground">Simulated.</strong> The rooms, doors and walks are UNBC’s.
           Every status, event, person and device is made up.
         </p>
+        <Button size="sm" variant="outline" asChild>
+          <Link to={INDOOR_CLASSES_PATH}>
+            <CalendarClock /> UNBC class schedule
+          </Link>
+        </Button>
         <div className="space-y-1.5">
           <div className={cn('grid gap-2', mode !== 'people' && 'grid-cols-2')}>
             <AppSelect

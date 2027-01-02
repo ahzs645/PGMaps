@@ -11,7 +11,7 @@ import type { PlotResponse } from '../../load.worker'
 import { OrthophotoDialog } from '../../overlays/OrthophotoDialog'
 import { LayersPanel } from '../../LayersPanel'
 import { SceneCanvas } from '../../SceneCanvas'
-import { ScenePanel } from '../../ScenePanel'
+import { QuickToolbar } from '../../overview/toolbar/QuickToolbar'
 import { ClosePanel, SceneStage } from '../../SceneStage'
 import { sceneCsv } from '../../sceneExport'
 import { SectionView } from '../../section/SectionView'
@@ -33,7 +33,6 @@ function DetailScene({ cloud, parent, id }: { cloud: Cloud; parent: SceneControl
   const [initial] = useState(() => detailView(parent, cloud, id))
   const c = useScene(cloud, initial)
   const [profile, setProfile] = useState(false)
-  const [panel, togglePanel] = useState(false)
   const [layers, setLayers] = useState(false)
   const [error, setError] = useState('')
   const scene = useRef<PointSceneHandle>(null)
@@ -41,7 +40,6 @@ function DetailScene({ cloud, parent, id }: { cloud: Cloud; parent: SceneControl
     c.updateMode(tab === 'section' ? 'points' : tab)
     if (tab === 'section' && !c.s.filters.section) c.changeSection('y')
     setProfile(tab === 'section')
-    togglePanel(false)
   }
   const depth = cloud.local?.potreeDepth ?? 3
   const count = cloud.local?.potreeScanned
@@ -60,7 +58,7 @@ function DetailScene({ cloud, parent, id }: { cloud: Cloud; parent: SceneControl
           label="Detail view"
           variant="pill"
           stretch
-          value={profile ? 'section' : c.s.mode === 'tiles' ? 'points' : c.s.mode}
+          value={profile ? 'section' : c.s.mode}
           onChange={select}
           className="min-w-0 flex-1 max-sm:[&_button]:px-1"
           activeClassName="bg-teal-700 text-white dark:bg-teal-700"
@@ -88,35 +86,17 @@ function DetailScene({ cloud, parent, id }: { cloud: Cloud; parent: SceneControl
           {error}
         </p>
       )}
+      <QuickToolbar c={c} />
       {profile ? (
         <SectionView c={c} onOpen3D={() => select('points')} />
       ) : (
         <div className="relative flex min-h-0 min-w-0 flex-1">
-          {panel && (
-            <aside
-              aria-label="Detail settings"
-              className="flex w-[296px] shrink-0 flex-col border-r bg-background max-md:absolute max-md:inset-0 max-md:z-30 max-md:w-auto"
-            >
-              <Button
-                variant="ghost"
-                size="sm"
-                className="shrink-0 justify-start border-b"
-                onClick={() => togglePanel(false)}
-              >
-                <ArrowLeft />
-                Back to detail
-              </Button>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <ScenePanel key={c.s.mode} c={c} onSection={() => select('section')} />
-              </div>
-            </aside>
-          )}
           <SceneStage
             layers={
               layers && (
                 <LayersPanel
                   c={c}
-                  onStyles={() => togglePanel(true)}
+                  onSection={() => select('section')}
                   onClose={() => setLayers(false)}
                   closeButton={<ClosePanel label="Close layers" onClick={() => setLayers(false)} />}
                 />
@@ -126,8 +106,7 @@ function DetailScene({ cloud, parent, id }: { cloud: Cloud; parent: SceneControl
             <SceneCanvas
               c={c}
               scene={scene}
-              panel={panel}
-              onPanel={() => togglePanel((v) => !v)}
+              onSection={() => select('section')}
               layersOpen={layers}
               onLayers={() => setLayers(!layers)}
             />

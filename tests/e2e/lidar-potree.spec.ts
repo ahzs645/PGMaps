@@ -175,7 +175,7 @@ async function verifyDetail(page: Page, dialog: Locator, width: 5 | 10) {
   await pickCentre(dialog)
   await expect(selection(dialog)).toHaveText('Distance 2.828 metres. Horizontal 2 metres. Vertical -2 metres.')
   await stage(dialog).press('Escape')
-  await expect(button(dialog, 'Measure distance')).toHaveAttribute('aria-pressed', 'false')
+  await expect(selection(dialog)).not.toContainText('Distance')
 
   const downloading = page.waitForEvent('download')
   await button(dialog, 'Download detail CSV').click()

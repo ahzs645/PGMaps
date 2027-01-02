@@ -335,7 +335,7 @@ describe('where the signs stand', () => {
     const count = (where: string) => uses.filter((use) => use.where === where).length
     expect(count('Outdoors')).toBe(marks.filter(({ shape }) => shape).length)
     expect(count('On a building')).toBe(7)
-    expect(count('Indoors')).toBe(19)
+    expect(count('Indoors')).toBe(20)
     expect(new Set(uses.map(({ key }) => key)).size).toBe(uses.length)
     for (const { stand, key } of uses.filter(({ stand }) => stand)) {
       expect(Math.abs(stand!.lng + 122.813), key).toBeLessThan(0.02)

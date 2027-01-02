@@ -279,6 +279,8 @@ PGMaps and geo-toolkit now run MapLibre 6.18. What it took:
 - geo-toolkit's dev dependency moved to `^6.18.0` (its peer range already took
   6); with it at 5, the workspace kept a second MapLibre and every exported Map
   type clashed. Its own check, lint, format and 231 tests pass on 6.18.
+- On 2 January 2027 both moved on to MapLibre 6.23.1, and `maplibre-gl-lidar` from 0.21 to 0.24. MapLibre 6.19 removed
+  the camera's `transform`, which `@deck.gl/mapbox` needs, so deck.gl now attaches through `@deck.gl/maplibre`.
 - The trial bench's HTML pages are excluded from Vite's dependency scan: the
   first commit of this trial put them where the scan found them, and their
   imports (EZ-Tree, maplibre-gl-three) stopped the dev server.

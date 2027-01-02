@@ -9,7 +9,6 @@ import { downloadText } from '@/lib/download'
 import { cn } from '@/lib/utils'
 import { NAZKO, type Cloud } from '../../cloud'
 import { SURFACES } from '../../sceneData'
-import { TILE_METRICS } from '../../tileMetrics'
 import type { SavedPanel } from '../../panelSession'
 import { comparisons, comparisonProduct } from '../../viewChoices'
 import type { SceneController } from '../../useScene'
@@ -21,6 +20,8 @@ interface Props {
   c: SceneController
   link: () => string
   saved?: { name: SavedPanel; code: string }
+  /** Layers that do not come from the returns. */
+  layers?: { names: string[]; code: string }
   onClose: () => void
   canEmbed: boolean
   onNavigate: (hash: string) => void
@@ -37,9 +38,7 @@ function sourceRequirement(cloud: Cloud) {
 
 function Scope({ c, section }: Pick<Props, 'c'> & { section: boolean }) {
   const { cloud, s, picked, camera } = c
-  const tiles = s.mode === 'tiles'
   const display = () => {
-    if (tiles) return 'Tile ' + s.tile + ' · ' + TILE_METRICS.find((m) => m.key === s.metric)?.label
     if (s.mode === 'voxels') return s.cell + ' m voxels · Return count'
     if (s.mode === 'surface') {
       const name = SURFACES[s.surface]
@@ -57,11 +56,11 @@ function Scope({ c, section }: Pick<Props, 'c'> & { section: boolean }) {
       valueMaxWidth="max-w-[67%]"
       rows={[
         { label: 'View', value: display() },
-        !tiles && {
+        {
           label: 'Camera',
           value: (s.fit ? 'Fit to selection' : 'Plot extent') + ' · ' + num(camera.zoom, 3) + '×',
         },
-        !tiles && { label: 'Filtered returns', value: num(c.selection.rows.length) + ' of ' + num(cloud.ids.length) },
+        { label: 'Filtered returns', value: num(c.selection.rows.length) + ' of ' + num(cloud.ids.length) },
         picked !== null && { label: 'Selected return', value: '#' + cloud.ids[picked] },
         s.filters.segment !== null && {
           label: 'Segment',
@@ -195,17 +194,16 @@ function ShareText({
 }
 
 const coverage = {
-  counts: 'The code keeps the source voxel display, count and height filters, sample overlay and camera.',
   rasters:
     'The code keeps native layers and their display settings. Imported files and cell inspections stay on this device.',
   dates: 'The code opens this comparison. Its camera, measurements and selections stay on this device.',
 }
 
-export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved }: Props) {
+export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved, layers }: Props) {
   const { cloud } = c
-  const code = c.share() + (saved ? '&panel=' + saved.name + saved.code : '')
+  const code = c.share() + (layers?.code ?? '') + (saved ? '&panel=' + saved.name + saved.code : '')
   const view = shareView(cloud, code, link, canEmbed)
-  const boundary = !!c.boundary && c.s.mode !== 'tiles'
+  const boundary = !!c.boundary
   const label = cloud.local
     ? cloud.local.potree
       ? 'Local Potree folder'
@@ -227,8 +225,7 @@ export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved }: Pr
           rows={[
             {
               label: 'View',
-              value:
-                saved.name === 'dates' ? 'Compare dates' : saved.name === 'rasters' ? 'Raster layers' : 'Source voxels',
+              value: saved.name === 'dates' ? 'Compare dates' : 'Raster layers',
             },
             saved.name === 'rasters' && {
               label: 'Above them',
@@ -238,8 +235,9 @@ export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved }: Pr
           ]}
         />
       ) : (
-        <Scope c={c} section={'hash' in view && view.hash.endsWith('&panel=section')} />
+        <Scope c={c} section={'hash' in view && view.hash.includes('&panel=section')} />
       )}
+      {!!layers?.names.length && <p>Also in the scene: {layers.names.join(', ')}.</p>}
       {boundary ? (
         <p role="alert">
           Clear the local boundary before sharing or opening a view. To keep the current selection, export its filtered
@@ -261,7 +259,7 @@ export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved }: Pr
                   : ' The code stores settings, filters and any selected return ID. Files and paths stay private.')}
             {saved && ' ' + coverage[saved.name]}
             {c.s.sheet === 'orthophoto' &&
-              ' The local orthophoto stays on this device. The restored view shows the points. Attach the image again in Scene layers.'}
+              ' The local orthophoto stays on this device. The restored view shows the points. Attach the image again in Layers.'}
             {(c.ruler || c.selectedCell !== null) && ' Ruler marks and highlighted grid cells stay in this session.'}
           </p>
           <ShareText

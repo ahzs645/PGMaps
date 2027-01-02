@@ -75,6 +75,11 @@ export function ReturnControls({
   )
 }
 
+/** A sheet recoloured by another metric or model. Limits belong to the old values, so they start over. */
+export function metricPatch(cloud: Cloud, key: TileMetric, mode: TileMode): Partial<Sheet> {
+  return { ...tileProduct(cloud, key, mode), mask: false, reverse: false, range: null }
+}
+
 const groups = [...new Set(TILE_METRICS.map((m) => m.group))]
 
 export function MetricControls({
@@ -89,10 +94,7 @@ export function MetricControls({
   if (!sheet.tile || !cloud.tiles) return null
   const { key, mode } = sheet.tile
   const info = TILE_METRICS.find((m) => m.key === key)!
-  const change = (next: TileMetric, comparison: TileMode) => {
-    const layer = tileProduct(cloud, next, comparison)
-    onChange({ ...layer, visible: true, mask: false, reverse: false, range: null })
-  }
+  const change = (next: TileMetric, comparison: TileMode) => onChange(metricPatch(cloud, next, comparison))
   return (
     <div className="space-y-2">
       <StyledSelect

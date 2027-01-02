@@ -22,7 +22,7 @@ import { SurveyHeading } from './SurveyHeading'
 import { COLLECTION, LICENSE, SOURCE } from './surveys'
 
 const views = { Orbit: HOME, Top: VIEWS.Top, Front: VIEWS.Front, Side: VIEWS.Right }
-const canvasButton = 'size-8 text-slate-100 hover:bg-white/10 hover:text-white touch:size-10'
+const canvasButton = 'size-8 touch:size-10'
 type Palette = Ramp | 'RGB'
 function SurveyPane({
   pair,
@@ -92,7 +92,7 @@ function SurveyPane({
         {row !== null && (
           <div
             role="status"
-            className="absolute inset-x-2 bottom-2 flex w-fit max-w-[calc(100%-1rem)] items-center gap-2 rounded-md bg-[#102534]/95 pl-3 text-xs tabular-nums text-white ring-1 ring-white/20 sm:bottom-4 sm:left-4"
+            className="absolute inset-x-2 bottom-2 flex w-fit max-w-[calc(100%-1rem)] items-center gap-2 rounded-md border bg-background/95 pl-3 text-xs tabular-nums text-foreground shadow-sm sm:bottom-4 sm:left-4"
           >
             Return {num(cloud.ids[row])} · {num(cloud.positions[3 * row + 2], 3)} m
             <Button

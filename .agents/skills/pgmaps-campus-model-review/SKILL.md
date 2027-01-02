@@ -51,7 +51,7 @@ materials, and is older than the photos: where good photos from two sides disagr
 **An aerial photo** is a witness that no camera here can bend. It settled the length of a canopy that the survey and the photos gave differently, and the place of beds and
 trees. Lay it on the drawing's metres (`drawnSpot` and `campusSpot`), hold a path or a roof edge against the model first, and take off what those are out by. It shows roofs, not walls.
 
-**What the pictures leave out.** `sheet` outdoors has no signs, lamps, trees or marks: look in `campus-marks.json` and the notes before you draw something that seems missing. Two OFFICE
+**What the pictures leave out.** `sheet` outdoors has no ground, outdoor steps, garden pieces, signs, lamps, trees or marks: look in `campus-marks.json` and the notes before you draw something that seems missing. Two OFFICE
 signs were drawn a second time that way. Ledges of the same colour as the wall do not show either; the edges beside the photo do.
 
 **`check` with `--nearby`** needs a dev server on port 5173 and the toolkit built for this commit (`npm run toolkit:build`). It gave 62 new outdoor photos a move of 0.5 m or less; 20 were worth writing.
@@ -70,7 +70,10 @@ Decide this before changing anything. It is the mistake that costs most.
 - `good` cameras still miss corners by some 10 to 20 pixels in a picture 600 wide. Do not read centimetres from one photo.
 - A whole run can fit its far end or its near end, and not both. Then a wall between them is off. Leave the cameras and write it down.
 - `how` that starts with _Recorded by the phone_, _Set between_, _Turned from_ or _The phone's direction_ is a guess, and proves nothing about the model.
-- Look at the date. Photos of 2017 and 2018 show signs, furniture and roofs that have changed since.
+- **The building changes over the years.** Look at the date of each photo first (`taken`; many old ones have none). Photos of 2017 and 2018 show signs, furniture and roofs that have changed since.
+  The model shows the campus as it is now, so the newest photo that shows a place decides what stands there. An older one still gives sizes, and places what has not changed. Where two photos
+  disagree, suspect the years between them before the model or a camera: the library's glass doors are gone, and the red pipes by the pyramid were bent over. Write down in `docs/indoor-maps.md` what
+  changed and by when, so that nobody draws the old state again, and fit an old photo on what is still there.
 
 ## 4. Work in rounds
 

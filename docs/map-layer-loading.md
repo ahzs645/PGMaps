@@ -44,7 +44,7 @@ Work down the list and take the first that fits.
 
 ### Tiles: what MapLibre does for nothing
 
-Verified in the installed MapLibre 6.18 source. This is why tiles come first.
+Verified in the installed MapLibre 6.23 source. This is why tiles come first.
 
 - Tiles are requested on every frame of a move. No code of ours decides when.
 - While an ideal tile loads, MapLibre draws **already loaded** children (3 levels down) or parents
@@ -1951,7 +1951,7 @@ toolkit (`docs/toolkit-extraction.md`):
 | Tile and hillshade layers that follow `beforeId` and `tiles`          | `layers/raster.tsx`, `layers/terrain.tsx`, `layers/place.ts`                                                   | `@/components/ui/map-layers`         |
 | Image layer that takes pixels and a credit                            | `layers/canvas.tsx`, `layers/image-pixels.ts`                                                                  | `@/components/ui/map-layers`         |
 | Generated hatch as tiles (worker, area mask, `pgmaps-hatch` protocol) | `layers/hatch.tsx`, `layers/hatch-tile-renderer.ts`, `layers/hatch-tiles.worker.ts`, `patterns/hatch-tiles.ts` | `@/components/ui/map-layers`         |
-| `map.transform` for deck.gl on MapLibre 6                             | `map-transform.ts`, called by `useDeckOverlay`                                                                 | `@/components/ui/map-deck`           |
+| `map.transform` for deck.gl on MapLibre 6                             | `@deck.gl/maplibre`, in `useDeckOverlay`                                                                     | `@/components/ui/map-deck`           |
 | The map's size and whether its ground changed, for code run each frame or `idle` | `map-size.ts`, `map-ground.ts`                                                                      | the toolkit's own paths              |
 
 A change to any of these goes to the `ahzs645/geo-toolkit` repository first, through its CI, and

@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite'
 
 /**
- * maplibre-gl-lidar 0.21.0 (MIT) turns a local File into one large ArrayBuffer,
+ * maplibre-gl-lidar 0.24.0 (MIT) turns a local File into one large ArrayBuffer,
  * and its URL reader accepts whole-file responses. Its bundled copc.js already
  * takes a (begin, end) => Promise<Uint8Array> getter. Forward that optional getter
  * for the importer. If a checked range fails, never retry the URL as a full download.
@@ -24,29 +24,20 @@ export function copcRangePlugin(): Plugin {
         const fallback = '&& typeof source === "string") {'
         const stream = 'this._streamingLoaders.set(id, streamingLoader);'
         const hierarchy = 'console.warn("Failed to load nodes for viewport:", err);'
-        const extra = 'DIMENSION_CONFIGS$1[dimName] || { arrayType: "float32" }'
         const full = 'this._loader.load(source, onProgress)'
         const regular = 'if (wkt) try {'
         const projection = 'extractProjcsFromWkt$2(wkt), "EPSG:4326"'
         const vertical = 'verticalUnitFactor = getVerticalUnitConversionFactor$2(wkt);'
-        const wasm = '"https://unpkg.com/laz-perf@0.0.7/lib/web/laz-perf.wasm"'
-        const positions = 'load(buffer, LAZPerfLoader, {\n\t\t\tlas: {\n\t\t\t\tshape: "mesh",\n\t\t\t\tfp64: false'
+        const positions = 'load(buffer, LAZRsLoader, {\n\t\t\tlas: {\n\t\t\t\tshape: "mesh",\n\t\t\t\tfp64: false'
         if (
-          [create, open, horizontal, fallback, stream, hierarchy, extra, full, positions].some(
+          [create, open, horizontal, fallback, stream, hierarchy, full, positions].some(
             (marker) => code.split(marker).length !== 2,
           ) ||
-          [regular, projection, vertical, wasm].some((marker) => code.split(marker).length !== 3)
+          [regular, projection, vertical].some((marker) => code.split(marker).length !== 3)
         )
           throw Error('Review maplibre-gl-lidar ranges, decoder and coordinates before updating the streaming loader.')
-        // The adapter ships the same 0.0.7 binary as the restoration worker. Resolving the
-        // package by name from here would select its nested 0.0.6 dependency instead.
-        // Vite resolves the base path, including when PGMaps is served from a subdirectory.
-        const decoder = "import pgmapsLazPerfUrl from './laz-perf.wasm?url';\n"
         return (
-          decoder +
           code
-            .split(wasm)
-            .join('pgmapsLazPerfUrl')
             // Each load owns its projection, even while a previous file is still decoding.
             .replace(
               full,
@@ -75,15 +66,6 @@ export function copcRangePlugin(): Plugin {
             if (options?.getRange) streamingLoader.on("error", (_, error) => this._emitWithData("loaderror", { error }));`,
             )
             .replace(hierarchy, `streamingLoader._emit("error", err); ${hierarchy}`)
-            // The default Float32 attribute rounds distinct row IDs above 2^24 to the same value.
-            // Keep only an unscaled uint32 original_row exact, including in point-click events.
-            .replace(
-              extra,
-              () => `dimName === "original_row" && this._copc.eb.some(
-                e => e.name === dimName && e.type === "unsigned" && e.length === 4 &&
-                  (e.scale ?? 1) === 1 && (e.offset ?? 0) === 0
-              ) ? { arrayType: "uint32" } : ${extra}`,
-            )
             .replace(
               open,
               `if (typeof this._originalSource === "function") {

@@ -20,11 +20,9 @@ it('uses a single pane on narrow landscape phones and keeps the toolbar and scen
         mode={mode}
         onMode={setMode}
         details="Overview"
-        stylePanel="Controls"
         toolbar={<button aria-label="Raster" />}
       >
         <Scene />
-        <button aria-label="Show controls" onClick={() => setMode('style')} />
       </DatasetFrame>
     )
   }
@@ -45,12 +43,10 @@ it('uses a single pane on narrow landscape phones and keeps the toolbar and scen
     command('Show dataset panel')
     expect(panes()).toEqual(['sidebar'])
     expect(view!.root.findAllByProps({ role: 'separator' })).toHaveLength(0)
-    expect(view!.root.findByProps({ 'data-tab-value': 'details' }).props['aria-selected']).toBe(true)
     command('Hide dataset panel')
     expect(panes()).toEqual(['viewer'])
-    command('Show controls')
+    command('Show dataset panel')
     expect(panes()).toEqual(['sidebar'])
-    expect(view!.root.findByProps({ 'data-tab-value': 'style' }).props['aria-selected']).toBe(true)
     act(() => view.update(<Example narrow={false} />))
     expect(panes()).toEqual(['sidebar', 'viewer'])
     expect(view!.root.findByProps({ role: 'separator' }).props['aria-orientation']).toBe('vertical')
@@ -61,7 +57,7 @@ it('uses a single pane on narrow landscape phones and keeps the toolbar and scen
   }
 })
 
-it('defers each hidden phone panel until it is opened and retains edits when switching views', () => {
+it('defers the hidden phone details until they are opened and retains edits when switching views', () => {
   const initialized = vi.fn()
   function Draft({ name }: { name: string }) {
     const [value, setValue] = useState(() => {
@@ -71,13 +67,7 @@ it('defers each hidden phone panel until it is opened and retains edits when swi
     return <input aria-label={name} value={value} onChange={(event) => setValue(event.target.value)} />
   }
   const frame = (mode: DatasetMode, mobile = true) => (
-    <DatasetFrame
-      mobile={mobile}
-      mode={mode}
-      onMode={vi.fn()}
-      details={<Draft name="details" />}
-      stylePanel={<Draft name="style" />}
-    >
+    <DatasetFrame mobile={mobile} mode={mode} onMode={vi.fn()} details={<Draft name="details" />}>
       <Draft name="scene" />
     </DatasetFrame>
   )
@@ -90,17 +80,12 @@ it('defers each hidden phone panel until it is opened and retains edits when swi
     expect(initialized.mock.calls).toEqual([['scene']])
     const detailsTab = view!.root.findByProps({ 'data-tab-value': 'details' })
     expect(view!.root.findByProps({ id: detailsTab.props['aria-controls'] }).props.hidden).toBe(true)
-    act(() => view.update(frame('style')))
-    expect(initialized.mock.calls).toEqual([['scene'], ['style']])
-    act(() => field('style').props.onChange({ target: { value: 'custom' } }))
     act(() => view.update(frame('details')))
     act(() => field('details').props.onChange({ target: { value: 'range' } }))
     act(() => view.update(frame(null)))
     act(() => view.update(frame('details', false)))
     expect(field('details').props.value).toBe('range')
-    act(() => view.update(frame('style', false)))
-    expect(field('style').props.value).toBe('custom')
-    expect(initialized.mock.calls).toEqual([['scene'], ['style'], ['details']])
+    expect(initialized.mock.calls).toEqual([['scene'], ['details']])
   } finally {
     act(() => view.unmount())
   }
@@ -119,7 +104,7 @@ it('waits for desktop dimensions before restoring the split after a phone layout
     },
   )
   const frame = (mobile: boolean) => (
-    <DatasetFrame mobile={mobile} mode="details" onMode={vi.fn()} details="About" stylePanel="Style">
+    <DatasetFrame mobile={mobile} mode="details" onMode={vi.fn()} details="About">
       Scene
     </DatasetFrame>
   )
@@ -140,7 +125,7 @@ it('waits for desktop dimensions before restoring the split after a phone layout
   }
 })
 
-it('keeps the viewer and both panels mounted through layout changes and restores the selected tab', () => {
+it('keeps the viewer and details mounted through layout changes, with their scroll position', () => {
   const mounted = vi.fn()
   function Slot({ name }: { name: string }) {
     useEffect(() => {
@@ -151,26 +136,19 @@ it('keeps the viewer and both panels mounted through layout changes and restores
   function Example({ mobile }: { mobile: boolean }) {
     const [mode, setMode] = useState<DatasetMode>('details')
     return (
-      <DatasetFrame
-        mobile={mobile}
-        mode={mode}
-        onMode={setMode}
-        details={<Slot name="details" />}
-        stylePanel={<Slot name="controls" />}
-      >
+      <DatasetFrame mobile={mobile} mode={mode} onMode={setMode} details={<Slot name="details" />}>
         <Slot name="scene" />
-        <button aria-label="Scene style" onClick={() => setMode('style')} />
       </DatasetFrame>
     )
   }
   vi.stubGlobal('requestAnimationFrame', vi.fn())
-  const stylePanel = { scrollTop: 0, querySelector: () => null }
+  const panel = { scrollTop: 0, querySelector: () => null }
   let view: ReturnType<typeof create>
   act(() => {
     view = create(<Example mobile={false} />, {
       createNodeMock: (node) => {
         const props = node.props as { id?: string; 'data-split'?: string }
-        if (props.id?.endsWith('-panel-style')) return stylePanel
+        if (props.id?.endsWith('-panel-details')) return panel
         return props['data-split'] ? { getBoundingClientRect: () => ({ width: 1280, height: 800 }) } : null
       },
     })
@@ -179,33 +157,25 @@ it('keeps the viewer and both panels mounted through layout changes and restores
   const command = (name: string) => act(() => view.root.findByProps({ 'aria-label': name }).props.onClick())
   const separator = () => view.root.findByProps({ role: 'separator' })
   try {
-    expect(tab('details').props['aria-selected']).toBe(true)
     expect(separator().props['aria-orientation']).toBe('vertical')
     const initial = separator().props['aria-valuenow']
     act(() => separator().props.onKeyDown({ key: 'ArrowRight', preventDefault: vi.fn() }))
     expect(separator().props['aria-valuenow']).toBeGreaterThan(initial)
-    act(() => tab('style').props.onClick())
     command('Hide dataset panel')
     expect(view!.root.findAllByProps({ role: 'separator' })).toHaveLength(0)
     command('Show dataset panel')
-    expect(tab('style').props['aria-selected']).toBe(true)
-    stylePanel.scrollTop = 207
-    view!.root.findByProps({ id: tab('style').props['aria-controls'] }).props.onScrollCapture({ target: stylePanel })
-    stylePanel.scrollTop = 0 // Browsers may reset the offset when moving the node.
+    panel.scrollTop = 207
+    view!.root.findByProps({ 'aria-label': 'Details' }).props.onScrollCapture({ target: panel })
+    panel.scrollTop = 0 // Browsers may reset the offset when moving the node.
     act(() => view.update(<Example mobile />))
-    expect(stylePanel.scrollTop).toBe(207)
-    expect(tab('viewer').props['aria-selected']).toBe(true)
-    expect(separator().props['aria-orientation']).toBe('horizontal')
-    command('Close style')
-    expect(view!.root.findAllByProps({ role: 'separator' })).toHaveLength(0)
-    act(() => tab('details').props.onClick())
+    expect(panel.scrollTop).toBe(207)
+    expect(tab('details').props['aria-selected']).toBe(true)
     expect(view!.root.findByProps({ id: tab('details').props['aria-controls'] }).props.hidden).toBe(false)
     act(() => tab('viewer').props.onClick())
-    command('Scene style')
-    expect(separator().props['aria-orientation']).toBe('horizontal')
+    expect(tab('viewer').props['aria-selected']).toBe(true)
+    expect(view!.root.findAllByProps({ role: 'separator' })).toHaveLength(0)
     act(() => view.update(<Example mobile={false} />))
-    expect(tab('style').props['aria-selected']).toBe(true)
-    expect(mounted).toHaveBeenCalledTimes(3)
+    expect(mounted).toHaveBeenCalledTimes(2)
   } finally {
     act(() => view.unmount())
     vi.unstubAllGlobals()

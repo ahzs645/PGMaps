@@ -23,7 +23,7 @@ export type ProjectVectorPick = CategoricalRasterPick & { layerId: string; label
 
 const VectorLayersContext = createContext<((id: string, layers: GeoJsonLayer[]) => void) | null>(null)
 
-/** MapboxOverlay shares one deck instance per map; publish the complete ordered stack together. */
+/** The overlay shares one deck instance per map; publish the complete ordered stack together. */
 export function ProjectPortalVectorStack({ layerIds, children }: { layerIds: string[]; children: ReactNode }) {
   const blocks = useRef(new Map<string, GeoJsonLayer[]>())
   const order = useRef(layerIds)

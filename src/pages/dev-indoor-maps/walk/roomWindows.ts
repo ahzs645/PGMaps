@@ -32,6 +32,8 @@ export interface Lid {
   table?: string
   /** The outline of a table's base, where that stands back under the top. Without it the table is closed down to the floor. */
   base?: number[][]
+  /** Nothing lies on its walls: one looks down into it from the floors above, as into the coffee shop of Building 10. */
+  open?: boolean
 }
 export interface RoomWindows {
   styles: Record<string, WindowStyle>

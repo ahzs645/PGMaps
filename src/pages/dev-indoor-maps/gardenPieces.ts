@@ -147,9 +147,9 @@ export function rotaryPavilion(add: Piece, { toward, length, width }: Sized, bur
 export function arbour(add: Piece, { toward, length, width }: Sized, buried: number) {
   const at = placed(toward)
   const [far, out] = [length / 2, width / 2]
-  const post = 1.2
-  const pier = 0.8
-  const top = (right: number) => 2.75 - 0.35 * (right / out) ** 2
+  const post = 1.1
+  const pier = 0.73
+  const top = (right: number) => 2.76 - 0.19 * (right / out) ** 2
   for (const side of [-1, 1]) {
     // The piers are a little wider at the ground, with a flat cap.
     const spot = (ahead: number, right: number, up: number, spread: number) =>
@@ -177,16 +177,16 @@ export function arbour(add: Piece, { toward, length, width }: Sized, buried: num
       // A curved brace to the middle of the beam.
       const curve = Array.from({ length: 5 }, (_, i): [number, number] => {
         const turn = (Math.PI * i) / 8
-        return [side * (post - 0.75 * (1 - Math.cos(turn))), 1.6 + 0.85 * Math.sin(turn)]
+        return [side * (post - 0.65 * (1 - Math.cos(turn))), 1.6 + 0.93 * Math.sin(turn)]
       })
       for (let i = 1; i < curve.length; i++)
         bar(add, at(ahead, ...curve[i - 1]), at(ahead, ...curve[i]), 0.1, 0.14, HONEY)
     }
   }
-  // A beam on each side of each pair of posts.
+  // A beam on each side of each pair of posts, the inner ones a little shorter.
   for (const ahead of [-0.54, -0.26, 0.26, 0.54])
     for (let i = 0; i < 10; i++) {
-      const [a, b] = [i, i + 1].map((k) => (k / 5 - 1) * out)
+      const [a, b] = [i, i + 1].map((k) => (k / 5 - 1) * out * (Math.abs(ahead) > 0.4 ? 1 : 0.92))
       bar(add, at(ahead, a, top(a)), at(ahead, b, top(b)), 0.09, 0.2, HONEY)
     }
   for (let i = 0; i < 7; i++) {
@@ -203,8 +203,8 @@ export function sculpture(add: Piece, { toward, length }: Sized, buried: number)
     add,
     [
       [foot, -buried],
-      [foot * 0.75, 0.8],
-      [0, 0.8],
+      [foot * 0.72, 1.15],
+      [0, 1.15],
     ],
     LIGHT_STONE,
     4,
@@ -214,11 +214,11 @@ export function sculpture(add: Piece, { toward, length }: Sized, buried: number)
   turned(
     add,
     [
-      [0.08, 0.82],
-      [0.21, 0.93],
-      [0.24, 1.07],
-      [0.17, 1.24],
-      [0, 1.32],
+      [0.06, 1.28],
+      [0.15, 1.36],
+      [0.18, 1.47],
+      [0.13, 1.6],
+      [0, 1.66],
     ],
     STONE,
     8,
@@ -227,13 +227,13 @@ export function sculpture(add: Piece, { toward, length }: Sized, buried: number)
   for (let i = 0; i < 4; i++) {
     const angle = from + (i * Math.PI) / 2
     const spot = (reach: number, up: number): Vector => [reach * Math.cos(angle), reach * Math.sin(angle), up]
-    bar(add, spot(0.12, 0.84), spot(0.27, 1.08), 0.04, 0.04, RUST)
-    bar(add, spot(0.27, 1.08), spot(0.04, 1.4), 0.04, 0.04, RUST)
+    bar(add, spot(0.12, 1.16), spot(0.2, 1.45), 0.04, 0.04, RUST)
+    bar(add, spot(0.2, 1.45), spot(0.03, 1.75), 0.04, 0.04, RUST)
   }
-  bar(add, [-0.03, 0, 2.85], [0.03, 0, 2.85], 0.06, 1.5, RUST)
-  for (let i = 0; i < 14; i++) {
-    const [angle, up] = [i * 2.4, 1.45 + i * 0.095]
-    const reach = 0.28 - i * 0.008
-    bar(add, [0, 0, up], [reach * Math.cos(angle), reach * Math.sin(angle), up + 0.14], 0.03, 0.09, RUST)
+  bar(add, [-0.02, 0, 2.75], [0.02, 0, 2.75], 0.04, 1.1, RUST)
+  for (let i = 0; i < 16; i++) {
+    const [angle, up] = [i * 2.4, 1.76 + i * 0.047]
+    const reach = 0.22 - i * 0.007
+    bar(add, [0, 0, up], [reach * Math.cos(angle), reach * Math.sin(angle), up + 0.08], 0.03, 0.08, RUST)
   }
 }

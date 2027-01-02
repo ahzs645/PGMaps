@@ -26,7 +26,7 @@ export function SheetLegend({ c }: { c: SceneController }) {
   if (!backdrop) return null
   return (
     <div
-      className={'max-w-[220px] text-[11px]' + (c.shownKinds.length ? ' mt-2 border-t border-white/20 pt-1.5' : '')}
+      className={'max-w-[220px] text-[11px]' + (c.shownKinds.length ? ' mt-2 border-t border-border pt-1.5' : '')}
       title={backdrop.note}
     >
       <span className="block font-semibold">
@@ -36,11 +36,11 @@ export function SheetLegend({ c }: { c: SceneController }) {
       {scale && backdrop.domain && (
         <ScaleBar gradient={scale.gradient} domain={backdrop.domain} format={(n) => num(n, 3)} />
       )}
-      {backdrop.caption && <p className="mt-0.5 text-[10px] leading-snug text-slate-200">{backdrop.caption}</p>}
-      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-200">
+      {backdrop.caption && <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{backdrop.caption}</p>}
+      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
         <span>Flat sheet · {num(backdrop.valid)} cells</span>
         <TextButton
-          className="pointer-events-auto inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-teal-200 hover:bg-white/10"
+          className="pointer-events-auto inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-foreground hover:bg-accent"
           onClick={() => c.toggleLayer('points')}
         >
           <Eye className="size-3" />

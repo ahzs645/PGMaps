@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CollapsibleSection } from '@/components/ui/map-panels'
@@ -97,7 +97,6 @@ function Field({ f, c }: { f: InventoryField; c: SceneController }) {
   const [open, setOpen] = useState(false)
   const details = useId()
   const text = useId()
-  const active = c.s.mode === 'points' && c.s.attribute === f.key && (!f.model || f.model === c.model)
   const title = f.label + (f.model ? ' · ' + f.model.label : '')
   const chart = { field: f, ramp: c.s.ramp, reverse: c.s.reverse }
   const note = description(f, c)
@@ -112,34 +111,17 @@ function Field({ f, c }: { f: InventoryField; c: SceneController }) {
     .filter(Boolean)
     .join(' · ')
   const any = f.valid > 0
-  const viewModel = f.key === 'agreement' && c.cloud.models.indexOf(c.model) > 1 ? c.cloud.models[0].id : f.model?.id
   return (
     <div className="border-t first:border-t-0">
-      <div className={'flex min-w-0 items-stretch gap-1 ' + (active ? 'bg-teal-50 dark:bg-teal-950/50' : '')}>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-label={'Colour points by ' + title}
-          aria-describedby={text}
-          aria-pressed={active}
-          disabled={!any}
-          className="h-auto min-h-12 min-w-0 flex-1 flex-col items-start gap-0.5 whitespace-normal px-2.5 py-2 text-left disabled:opacity-80"
-          onClick={() => c.goToAttribute(f.key, viewModel)}
-        >
-          <span className="flex w-full min-w-0 items-center gap-1.5">
-            {active && <Check className="text-teal-700 dark:text-teal-300" aria-hidden />}
-            <span className="min-w-0 break-words">{f.label}</span>
-          </span>
-          <span
-            id={text}
-            className="w-full break-words text-[11px] font-normal leading-4 tabular-nums text-muted-foreground"
-          >
+      <div className="flex min-w-0 items-stretch gap-1">
+        <div className={'min-h-12 min-w-0 flex-1 space-y-0.5 px-2.5 py-2 ' + (any ? '' : 'opacity-80')}>
+          <p className="break-words font-medium">{f.label}</p>
+          <p id={text} className="break-words text-[11px] leading-4 tabular-nums text-muted-foreground">
             {source && <span className="block text-[10px] tracking-wide">{source}</span>}
             {summary(f)}
             {extra && <span className="block">{extra}</span>}
-          </span>
-        </Button>
+          </p>
+        </div>
         {any && (
           <Button
             type="button"
@@ -148,6 +130,7 @@ function Field({ f, c }: { f: InventoryField; c: SceneController }) {
             className="h-auto w-[34%] max-w-[124px] shrink-0 gap-1 px-1.5"
             aria-expanded={open}
             aria-controls={details}
+            aria-describedby={text}
             title={'Inspect ' + title + ' distribution'}
             aria-label={'Inspect distribution of ' + title}
             onClick={() => setOpen((v) => !v)}
@@ -191,8 +174,8 @@ export function AttributeInventory({ c }: { c: SceneController }) {
             : num(cloud.ids.length) + ' loaded returns'}
         </p>
         <p>
-          Ranges include all loaded points before filters. Choose a field to colour the points or its chart to inspect
-          counts.
+          Ranges include all loaded points before filters. Open a chart to inspect counts. Colour the points from the
+          toolbar above the scene.
         </p>
       </div>
       <CollapsibleSection

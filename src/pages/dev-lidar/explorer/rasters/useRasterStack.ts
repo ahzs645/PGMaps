@@ -3,14 +3,31 @@ import { NAZKO, type Cloud } from '../cloud'
 import { columnTriangles, joinTriangles, shiftBy } from '../sceneAssembly'
 import { HOME } from '../viewState'
 import type { ReturnStyle } from './OverlayControls'
-import { tileProduct } from './overlays'
+import { indexAt, tileCell, tileNumber, tileProduct } from './overlays'
 import { cellCentre, pointProducts, surveyProducts, terrainProduct, type Frame, type Product } from './products'
-import { nativeCode, readRasterSettings, restoreLayers } from './rasterSettings'
+import { nativeCode, nativeIds, readRasterSettings, restoreLayers, tilesFromLink } from './rasterSettings'
 import { stackRenderer, toSheet, type Sheet, type StackSettings } from './stack'
 
 /** Raster grids need the published plot frame. A local file is gridded as the Surface layer instead. */
 export const supportsRasters = (cloud: Cloud) =>
   cloud.ids.length > 0 && !cloud.local && cloud.id !== 'local' && !cloud.detailTile
+
+/** What a menu can switch without knowing which of a plot's grids stands for it. */
+export type RasterKind = 'terrain' | 'surface' | 'canopy' | 'tiles'
+/** The sheets that can stand for each kind, the survey's own first. */
+const KINDS: Record<RasterKind, readonly string[]> = {
+  terrain: ['dtm'],
+  surface: ['dsm', 'height'],
+  canopy: ['chm-source', 'chm'],
+  tiles: ['tiles'],
+}
+const isKind = (id: string): id is RasterKind => id in KINDS
+const sheetFor = (id: string, has: (id: string) => boolean) => (isKind(id) ? KINDS[id].find(has) : id)
+
+const showSheet = (sheets: Sheet[], name: string, visible: boolean) => {
+  const id = sheetFor(name, (id) => sheets.some((s) => s.id === id))
+  return { id, sheets: sheets.map((s) => (s.id === id && s.visible !== visible ? { ...s, visible } : s)) }
+}
 
 /** Pick numbers of raster cells start here, far above any return, voxel or sheet of the same scene. */
 export const STACK_PICKS = 1 << 29
@@ -60,18 +77,20 @@ function startLayers(
     initial,
     active: restored.active,
     settings: restored.settings,
+    tile: restored.tile,
     // A plot opens with its returns alone. A raster link opens with the sheets it names.
     sheets: reveal ? restored.sheets : restored.sheets.map((sheet) => ({ ...sheet, visible: false })),
   }
 }
 
-export const linkedRasters = (hash: string) => new URLSearchParams(hash.slice(1, 2001)).get('panel') === 'rasters'
+const linkedRasters = (hash: string) => new URLSearchParams(hash.slice(1, 2001)).get('panel') === 'rasters'
 
 /**
  * The raster sheets of one plot, drawn below its returns. Nothing is gridded until a sheet can be listed: `wanted`
  * turns on when the Layers panel opens. Sheets, local files and the picked position last as long as the plot is open.
  */
-export function useRasterStack(cloud: Cloud, hash: string, wanted: boolean, terrainUrl?: string) {
+export function useRasterStack(cloud: Cloud, link: string, wanted: boolean, terrainUrl?: string) {
+  const [hash] = useState(() => tilesFromLink(cloud, link) ?? link)
   const supported = supportsRasters(cloud)
   const [started, setStarted] = useState(supported && (wanted || linkedRasters(hash)))
   if (supported && wanted && !started) setStarted(true)
@@ -104,8 +123,20 @@ export function useRasterStack(cloud: Cloud, hash: string, wanted: boolean, terr
   const ground = (local ? terrain?.layer : null) ?? products?.dtm ?? null
   const [layers, setLayers] = useState<Layers | null>(null)
   const [revealed, setRevealed] = useState(linkedRasters(hash))
-  if (products && !reading && !layers) setLayers(startLayers(cloud, products, ground, hash, revealed))
   const [centre, setCentre] = useState<[number, number] | null>(null)
+  // Sheets switched before the grids are ready.
+  const [asked, setAsked] = useState<Readonly<Record<string, boolean>>>({})
+  if (products && !reading && !layers) {
+    const { tile, ...start } = startLayers(cloud, products, ground, hash, revealed)
+    for (const [name, visible] of Object.entries(asked)) {
+      const next = showSheet(start.sheets, name, visible)
+      start.sheets = next.sheets
+      if (visible && next.id) start.active = next.id
+    }
+    setLayers(start)
+    const grid = tile && start.sheets.find((s) => s.tile)?.grid
+    if (grid) setCentre(cellCentre(products.frame, tileCell(tile, grid.width), grid))
+  }
 
   const edit = (change: (current: Layers) => Partial<Layers>) =>
     setLayers((current) => (current ? { ...current, ...change(current) } : current))
@@ -150,8 +181,36 @@ export function useRasterStack(cloud: Cloud, hash: string, wanted: boolean, terr
     [mesh, stack, offset, depth],
   )
 
+  const active = sheets?.find((s) => s.id === layers?.active) ?? sheets?.[0] ?? null
+  const tileSheet = sheets?.find((s) => s.tile)
+  const tileIndex = frame && centre && tileSheet ? indexAt(frame, centre, tileSheet) : -1
+  const tile = tileSheet?.grid && tileIndex >= 0 ? tileNumber(tileIndex, tileSheet.grid.width) : null
+  const ids = nativeIds(cloud)
+  if (terrainUrl) ids.add('dtm')
+  const listed = (id: string) => (sheets ? sheets.some((s) => s.id === id) : ids.has(id))
+  const isShown = (name: string) => {
+    const id = sheetFor(name, listed)
+    return layers ? !!sheets?.find((s) => s.id === id)?.visible : (asked[name] ?? false)
+  }
+
   return {
     supported,
+    /** What `toggle` can switch on this plot, known before the grids are made. */
+    kinds: supported ? (Object.keys(KINDS) as RasterKind[]).filter((kind) => KINDS[kind].some(listed)) : [],
+    isShown,
+    /**
+     * Show or hide one sheet, by its id or its kind, and leave the others alone. A shown sheet becomes the active
+     * one. Called before the grids are ready, it starts them and applies once they are.
+     */
+    toggle(name: string, visible = !isShown(name)) {
+      if (!supported) return
+      setStarted(true)
+      if (!layers) return setAsked((now) => ({ ...now, [name]: visible }))
+      edit((now) => {
+        const { id, sheets } = showSheet(now.sheets, name, visible)
+        return visible && id ? { sheets, active: id } : { sheets }
+      })
+    },
     /** The sheets can be listed. False while a terrain file is read. */
     ready: !!layers,
     reading,
@@ -159,7 +218,7 @@ export function useRasterStack(cloud: Cloud, hash: string, wanted: boolean, terr
     frame,
     sheets: sheets ?? [],
     settings,
-    active: sheets?.find((s) => s.id === layers?.active) ?? sheets?.[0] ?? null,
+    active,
     warning:
       terrain?.warning ??
       (cloud.id === NAZKO && !local && !cloud.rasters?.dtm ? 'This build contains no Nazko DTM.' : undefined),
@@ -169,6 +228,16 @@ export function useRasterStack(cloud: Cloud, hash: string, wanted: boolean, terr
     place,
     centre,
     setCentre,
+    /** Both models' metrics for every tile, in the order of their numbers from 1. */
+    tiles: cloud.tiles,
+    /** The tile at the picked position, whichever sheet was picked. */
+    tile,
+    selectTile(next: number | null) {
+      if (next === null) return setCentre(null)
+      if (!frame || !tileSheet?.grid) return
+      setCentre(cellCentre(frame, tileCell(next, tileSheet.grid.width), tileSheet.grid))
+      edit(() => ({ active: tileSheet.id }))
+    },
     update,
     select: (id: string) => edit(() => ({ active: id })),
     /** Show these sheets and hide the rest. */
@@ -209,7 +278,9 @@ export function useRasterStack(cloud: Cloud, hash: string, wanted: boolean, terr
     },
     /** Native settings for a shared link. Imported files never appear in it. */
     code: (points: ReturnStyle) =>
-      layers ? nativeCode(cloud, layers.initial, { ...layers, points, camera: HOME }) : '',
+      layers
+        ? nativeCode(cloud, layers.initial, { ...layers, points, camera: HOME, tile: active?.tile ? tile : null })
+        : '',
   }
 }
 export type RasterStack = ReturnType<typeof useRasterStack>

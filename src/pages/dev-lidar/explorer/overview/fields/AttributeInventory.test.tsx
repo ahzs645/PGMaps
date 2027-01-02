@@ -168,43 +168,49 @@ describe('point fields in the dataset overview', () => {
       v.dispose()
     }
   })
-  it('changes to the right model and point channel together, remapping the picked segment and clearing incompatible filters', () => {
-    const v = render('#view=voxels&model=a&segment=0&return=20&hidden=1&mask=1,5&scale=1,5')
+  it('lists the fields of every model for reading, without changing what colours the points', () => {
+    const v = render('#view=voxels&model=a')
     try {
       expect(v.text()).toContain('Loaded sample · 4 of 200 returns')
       expect(v.text()).toContain('Constant')
-      expect(v.button('Colour points by Segment score · Model A').props.disabled).toBe(true)
       expect(v.text()).toContain('4 missing')
-      v.click('Colour points by Predicted species ID · Model B')
-      expect(v.scene().s).toMatchObject({
-        mode: 'points',
-        model: 'b',
-        attribute: 'species',
-        scale: null,
-        filters: { segment: 6, hidden: [], field: null },
-      })
-      expect(v.selected).toHaveBeenCalledOnce()
-      expect(v.button('Colour points by Predicted species ID · Model B').props['aria-pressed']).toBe(true)
-      v.click('Colour points by LAS classification')
-      expect(v.scene().s).toMatchObject({ model: 'b', attribute: 'class' })
+      const before = v.scene().s
       v.click('Inspect distribution of LAS classification')
-      expect(v.selected).toHaveBeenCalledTimes(2)
       expect(v.text()).toContain('2 · Ground')
       expect(v.text()).toContain('3 of 4 returns')
       v.click('Next bar')
       expect(v.text()).toContain('1 · Unclassified')
       v.click('Inspect distribution of LAS classification')
       expect(v.button('Inspect distribution of LAS classification').props['aria-expanded']).toBe(false)
+      expect(v.scene().s).toBe(before)
     } finally {
       v.dispose()
     }
   })
-  it('picks a supported comparison model, disables unsupported fields and keeps GPS ranges distinct', () => {
+  it('changes to the right model and point channel together, remapping the picked segment and clearing incompatible filters', () => {
+    const v = render('#view=voxels&model=a&segment=0&return=20&hidden=1&mask=1,5&scale=1,5')
+    try {
+      act(() => v.scene().goToAttribute('species', 'b'))
+      expect(v.scene().s).toMatchObject({
+        mode: 'points',
+        also: [],
+        model: 'b',
+        attribute: 'species',
+        scale: null,
+        filters: { segment: 6, hidden: [], field: null },
+      })
+      expect(v.selected).toHaveBeenCalledOnce()
+      // Returns that are already drawn keep the layers beside them.
+      act(() => v.scene().toggleLayer('surface'))
+      act(() => v.scene().goToAttribute('class'))
+      expect(v.scene().s).toMatchObject({ mode: 'points', also: ['surface'], model: 'b', attribute: 'class' })
+    } finally {
+      v.dispose()
+    }
+  })
+  it('keeps GPS ranges distinct', () => {
     const v = render('#model=c')
     try {
-      v.click('Colour points by Assignment status')
-      expect(v.scene().s).toMatchObject({ model: 'a', attribute: 'agreement' })
-      expect(v.text()).not.toContain('Colour points by GPS time')
       expect(rangeText([396501209.25, 396501209.5], 's', 6)).toBe('396,501,209.25 – 396,501,209.5 s')
       expect(rangeText([0.000001, 0.000002])).toBe('0.000001 – 0.000002')
       expect(rangeText([-0.000001, 0])).toBe('-0.000001 – 0')

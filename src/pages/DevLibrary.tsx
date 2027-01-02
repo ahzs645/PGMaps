@@ -1,4 +1,4 @@
-import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_CLASSES_PATH, INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
@@ -99,6 +99,7 @@ const devEntries: DevEntry[] = [
     color: 'bg-sky-700',
     label: INDOOR_PATH,
     subpages: [
+      { label: 'Class schedule', href: INDOOR_CLASSES_PATH },
       { label: 'Directions', href: INDOOR_PATH + '?view=directions' },
       { label: 'Try an indoor route', href: INDOOR_PATH + '?from=08-155&to=10-1060&instruction=1' },
       { label: 'Northern Sport Centre', href: INDOOR_PATH + '?view=nsc' },
