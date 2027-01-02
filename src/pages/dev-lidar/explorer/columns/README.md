@@ -1,6 +1,6 @@
 # Voxel profiles
 
-In **Voxels**, choose **Source · 0.5 m** to inspect the published survey grid or **Loaded returns** to build a grid from the filtered sample. These views have independent filters. The optional sample overlay in Source leaves the published counts unchanged.
+**Source voxels** shows the survey's published 0.5 m grid. Turn it on from **Raster** or in **Layers**. It is a layer of the 3D scene, so the returns, surface and raster sheets can be shown with it. The separate **Voxels** layer builds a grid from the filtered loaded returns. Each has its own filters.
 
 ## Published grids
 
@@ -18,9 +18,13 @@ PGMaps validates the transform, grid dimensions, address order, positive counts 
 
 ### Display and inspection
 
-**Cubes** is the default. **Centres** draws one count-coloured point at each matching voxel centre to reduce drawing work. Both modes retain every matching record, the selected grid address and the same column profile. The scene uses the south-west corner as its local origin to preserve coordinate precision.
+**Cubes** is the default. **Centres** draws one count-coloured point per voxel, which is lighter. Both keep every matching record and the same column profile. **Gaps between cubes** draws smaller cubes around the same centres, so returns inside them show. It is offered for up to 300,000 matching voxels. Above that, asking for gaps shows centres.
 
-Select a cell to see its count and the profile of matching height bands in that XY column. **Inspect peak** selects the cell with the largest count within the current filters. **Slice at this height** switches to a top view of one band. You can also set both **Band starts above DTM** limits to the same value. Changing the count or height filters clears the selection.
+Building the cubes of a large survey takes a moment, so the centres appear first and the cubes replace them. Neighbouring cubes share no drawn faces, and the picture is the same as with them.
+
+The published bands are measured above the 1 m terrain grid, while the scene's returns keep small residuals of that terrain. Each column is raised by the terrain value beneath it, so voxels and returns line up. This needs the survey's own terrain grid, with matching coordinate system, size, resolution and origin. Nazko's voxel grid begins 0.5 m east of its terrain grid. Without a matching grid the voxels stand at their own heights and the row says so. Counts, band heights and exports are never changed by this.
+
+Select a voxel in the scene to see its count and the profile of matching height bands in its column. **Inspect peak** selects the voxel with the largest count within the filters. **Slice at this height** shows that band alone, and **Show all heights** brings the others back. The camera stays where it is. Choose **Top** in the view menu to look straight down on a slice. You can also set both **Band starts above DTM** limits to the same value. A selection is cleared when a filter hides it.
 
 GeoToolkit computes percentiles over **all occupied source voxels** using linear interpolation between point counts. Colour limits control shading independently of the filters.
 
@@ -30,33 +34,27 @@ GeoToolkit computes percentiles over **all occupied source voxels** using linear
 
 Switching between linear and logarithmic shading preserves the selection and all counts. Equal steps along a log₁₀ ramp indicate equal ratios. The legend endpoints, custom limits and count filters use points per voxel.
 
-### Sample overlay
+### Returns with the voxels
 
-The overlay starts **Off**. **RGB** shows measured preview colours where available. **White** highlights the same sample positions. PGMaps checks the survey identity, coordinate system, grid dimensions, resolution and origin against the bundled 1 m terrain residual grid. It also requires full-precision local XY for every sample. Nazko's voxel grid begins 0.5 m east of its terrain grid.
-
-For each preview position, PGMaps subtracts the signed residual of its containing terrain cell from the sampled Z. This correction applies only to the overlay. PGMaps skips missing terrain values, positions outside either grid, negative corrected heights and addresses absent from the filtered source grid. A sample dot selects the published cell at that location. The source grid contains aggregate counts without individual return IDs, so a spatial match cannot establish whether the sample contributed to the count.
-
-The overlay count includes all matched sample positions before depth testing. Multiple samples can fall in one cell. In **Cubes**, a nonempty overlay reduces the drawn edge length to 60% around the original centre to expose more dots. In both modes, the sample dots retain their registered positions and nearer geometry can hide them.
+Show the **Points** layer to see the loaded returns in place. They keep their own colours and filters, which do not change the published counts. The source grid holds aggregate counts without return IDs, so a return inside a voxel cannot be shown to have contributed to its count.
 
 ### Checking the counts
 
-The following checks use the [prepared preview](../DATA.md) for Revelstoke 3792. The published totals were summed independently from the occupied addresses. Each preview position was mapped to the grid using its terrain-corrected height.
+The following checks use the [prepared preview](../DATA.md) for Revelstoke 3792. The published totals were summed independently from the occupied addresses.
 
-| Source filter                            | Occupied voxels | Published points | Matched positions out of 162,146 |
-| ---------------------------------------- | --------------: | ---------------: | -------------------------------: |
-| All                                      |         538,823 |       23,999,010 |                          159,776 |
-| Band start 17.5 m                        |          17,212 |        1,180,345 |                            5,121 |
-| Same band, at least 100 points per voxel |           3,738 |          721,258 |                            1,349 |
+| Source filter                            | Occupied voxels | Published points |
+| ---------------------------------------- | --------------: | ---------------: |
+| All                                      |         538,823 |       23,999,010 |
+| Band start 17.5 m                        |          17,212 |        1,180,345 |
+| Same band, at least 100 points per voxel |           3,738 |          721,258 |
 
-With the last filter, **Inspect peak** selects column 22, row 48, band 36. That voxel contains 2,834 published points and no preview position maps to it. The source count stays at 2,834 with either overlay style.
+With the last filter, **Inspect peak** selects column 22, row 48, band 36, which contains 2,834 published points.
 
 ### Exporting and restoring a view
 
-- **Counts CSV** includes every occupied source cell passing both filters, including cells hidden behind other geometry. Each row records the grid ID, projected centre, height interval and original count. Inspection numbers start at 1. CSV column, row and band indices start at 0. Changing the overlay, rendering mode, palette or camera leaves those rows unchanged.
-- **Scene PNG** captures the camera view with the rendering mode, source totals, filters, colour scale, coordinate system and attribution. When sample dots are present, the annotation identifies their style and matched count separately.
-- **Share view** produces a portable view code. Open the same survey, attach its matching `.pgmaps` file if needed, then choose **Share view → Open a view code**. The code restores the rendering mode, overlay style, filters, active colour limits, shading, palette and its direction, camera and selected source grid ID. Restoration checks that the ID exists and passes the filters. The code contains no survey files.
-
-Switching to **Points** and back to **Voxels → Source** on the same plot restores the most recent settings and selection. Exact camera values and inactive custom colour limits stay in the current plot session. Shared camera values use up to four decimal places.
+- **Counts CSV** includes every occupied source cell passing both filters, including cells hidden behind other geometry. Each row records the grid ID, projected centre, height interval and original count. Inspection numbers start at 1. CSV column, row and band indices start at 0. The display mode, palette and camera leave those rows unchanged.
+- **PNG** in **Data & export** saves the scene. While the layer is shown, the picture also carries the source totals, filters, colour scale, coordinate system and attribution.
+- **Share view** keeps the display mode, gaps, filters, active colour limits, shading, palette and its direction, and the selected voxel. Restoration checks that the voxel exists and passes the filters. The code contains no survey files. Older links and codes of the former Source page open the same voxels here.
 
 ## Explorer sample
 

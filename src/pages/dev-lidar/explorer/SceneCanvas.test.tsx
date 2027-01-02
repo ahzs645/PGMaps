@@ -52,7 +52,7 @@ function render(hash: string, cloud = fixture()) {
   const scene = createRef<PointSceneHandle>()
   function Example() {
     const c = useScene(cloud, hash)
-    return <SceneCanvas c={c} scene={scene} panel={false} onPanel={() => undefined} />
+    return <SceneCanvas c={c} scene={scene} />
   }
   const { root } = mount(<Example />)
   const controller = () => root.findByType(SceneCanvas).props.c as SceneController

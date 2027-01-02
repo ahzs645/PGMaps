@@ -1,4 +1,6 @@
+import { basemapSettings } from '../basemap/settings'
 import type { Cloud } from '../cloud'
+import { sourceLayerCode } from '../columns/sourceSettings'
 import { EXTRA_KEYS, type ExtraKey } from './sceneExtra'
 
 const params = (hash: string) => new URLSearchParams(hash.replace(/^#/, '').slice(0, 2000))
@@ -24,7 +26,10 @@ export function linkedExtras(cloud: Cloud, hash: string): ExtraKey[] {
 
 /** Each layer's own settings, read from a link and written back with anything unknown left out. */
 type Normalize = (cloud: Cloud, hash: string) => string
-export const EXTRA_SETTINGS: Partial<Record<ExtraKey, Normalize>> = {}
+export const EXTRA_SETTINGS: Partial<Record<ExtraKey, Normalize>> = {
+  basemap: basemapSettings,
+  source: sourceLayerCode,
+}
 
 export const extraList = (keys: readonly ExtraKey[]) => (keys.length ? '&with=' + keys.join(',') : '')
 

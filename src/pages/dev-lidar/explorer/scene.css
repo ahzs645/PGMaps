@@ -8,9 +8,6 @@
     gap: 4px;
     padding: 6px;
   }
-  .lidar-stage .lidar-commands [aria-label='Show grid'] {
-    display: none;
-  }
   .lidar-stage .lidar-navigation,
   .lidar-stage .lidar-zoom {
     flex-direction: row;
@@ -120,23 +117,8 @@
     flex: 1 0 auto;
     width: auto;
   }
-  .lidar-explorer [aria-label='Visualization'] {
-    max-width: 356px;
-  }
-  .lidar-explorer [aria-label='Visualization'] button {
-    padding: 5px 6px;
-    min-width: 0;
-    flex: 1 0 auto;
-    justify-content: center;
-    min-height: 34px;
-  }
-  .lidar-explorer [aria-label='Visualization'] svg,
-  .lidar-explorer [aria-label='More views'] svg,
   .lidar-explorer .lidar-views .lidar-long-name {
     display: none;
-  }
-  .lidar-explorer .lidar-views .lidar-compact-name {
-    display: inline;
   }
   .lidar-explorer .lidar-status {
     padding: 3px 8px;

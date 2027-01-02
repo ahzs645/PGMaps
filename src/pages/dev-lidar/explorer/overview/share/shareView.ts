@@ -1,6 +1,7 @@
 import { escapeHtml } from '@/lib/escapeHtml'
 import { sourceCode } from '../../columns/sourceSettings'
-import { rasterCode } from '../../rasters/rasterSettings'
+import { extraCode } from '../../extras/extraCode'
+import { rasterCode, tilesFromLink } from '../../rasters/rasterSettings'
 import { isRevelstoke } from '../related/surveys'
 import { comparisonProduct } from '../../viewChoices'
 import type { Cloud } from '../../cloud'
@@ -14,10 +15,12 @@ type Validation = { hash: string } | { error: string }
 
 /** Only settings the active cloud can reproduce may reach the explorer's local navigation callback. */
 export function validateViewCode(cloud: Cloud, input: string): Validation {
-  const code = input.trim()
-  if (code.length > MAX_CODE) return tooLong
-  if (!/^#[a-zA-Z]+=[\w.,%+-]+(?:&[a-zA-Z]+=[\w.,%+-]+)*$/.test(code))
+  const pasted = input.trim()
+  if (pasted.length > MAX_CODE) return tooLong
+  if (!/^#[a-zA-Z]+=[\w.,%+-]+(?:&[a-zA-Z]+=[\w.,%+-]+)*$/.test(pasted))
     return { error: 'Paste a PGMaps view code starting with #. Web addresses and HTML cannot be opened here.' }
+  // Tiles once had a view of their own. They are raster sheets now.
+  const code = tilesFromLink(cloud, pasted) ?? pasted
   const params = new URLSearchParams(code.slice(1))
   if (params.get('plot') !== cloud.id || params.get('detail') !== (cloud.detailTile?.toString() ?? null))
     return { error: 'Open the matching plot and tile before applying this code.' }
@@ -30,6 +33,8 @@ export function validateViewCode(cloud: Cloud, input: string): Validation {
   const { state, camera, picked } = readView(cloud, code)
   let hash = viewHash(cloud, state, camera, picked)
   const panel = params.get('panel')
+  // Survey comparison has scenes of its own, without the layers of this one.
+  if (panel !== 'dates') hash += extraCode(cloud, code)
   if (panel === 'section' && state.filters.section) hash += section
   if (panel === 'counts' && cloud.voxels) hash += '&panel=counts' + sourceCode(cloud, code)
   if (panel === 'rasters' && !cloud.local && cloud.id !== 'local' && !cloud.detailTile)

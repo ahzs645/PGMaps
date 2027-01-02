@@ -16,7 +16,7 @@ const icons = {
   'Prediction layers': Trees,
   'Grids and surfaces': Layers3,
   'Structural metrics': Grid2X2,
-  'Local products and examples': Boxes,
+  'Layers from files': Boxes,
 }
 
 interface Props {

@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Camera, ChartNoAxesCombined, Download, Info, Share2, LoaderCircle, Trees } from 'lucide-react'
 import type { PointSceneHandle } from '@pgmaps/geo-toolkit/visualizations/react'
 import { Button } from '@/components/ui/button'
-import { TabBar } from '@/components/ui/tab-bar'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { PanelDialog } from '@/components/ui/dialog-shell'
@@ -14,17 +13,19 @@ import { QuickToolbar } from './overview/toolbar/QuickToolbar'
 import { isRevelstoke, REVELSTOKE, SOURCE, LICENSE } from './overview/related/surveys'
 import {
   ExtraView,
-  isScenePanel,
+  isSeparate,
+  isTool,
   readPanel,
   SceneToolPanel,
   supportsPanel,
   ViewSwitcher,
   type ExplorerView,
+  type Panel,
   type SceneTool,
   type SeparateView,
 } from './ExplorerViews'
 import { LayersPanel } from './LayersPanel'
-import { useRasterStack } from './rasters/useRasterStack'
+import { useRasterStack, type RasterKind } from './rasters/useRasterStack'
 import { ExplorerBarSlot } from '../explorerBar'
 import type { LocalSurvey } from './surveyFile'
 import { useSurveyAttachment } from './useSurveyAttachment'
@@ -39,7 +40,12 @@ import { sceneCsv } from './sceneExport'
 import { OrthophotoDialog } from './overlays/OrthophotoDialog'
 import { ViewFinder } from './ViewFinder'
 import { comparisonProduct, type ViewChoice } from './viewChoices'
-import { ScenePanel } from './ScenePanel'
+import { aboveHorizon } from './layerActions'
+import type { LayerFocus } from './extras/rowFocus'
+import type { BackdropKey } from './overlays/backdrop'
+import { metricPatch } from './rasters/OverlayControls'
+import type { TileActions } from './rasters/TileDetails'
+import type { TileMetric } from './tileMetrics'
 import { DEFAULT_PLOT, PLOTS, usePlot } from './usePlot'
 import { CANOPY, CANOPY_STYLE, num, plotId, tileStyle } from './viewState'
 import { useSceneExtras } from './extras/useSceneExtras'
@@ -52,7 +58,7 @@ const SharePanel = lazy(() => import('./overview/share/SharePanel').then((m) => 
 const DownloadPanel = lazy(() =>
   import('./overview/download/DownloadPanel').then((m) => ({ default: m.DownloadPanel })),
 )
-const TileWorkbench = lazy(() => import('./TileWorkbench').then((m) => ({ default: m.TileWorkbench })))
+const PlotFinder = lazy(() => import('./catalog/PlotFinder').then((m) => ({ default: m.PlotFinder })))
 const FocusDialog = lazy(() => import('./local/focus/FocusDialog').then((m) => ({ default: m.FocusDialog })))
 const OpenLocalPlot = lazy(() => import('./local/OpenLocalPlot').then((m) => ({ default: m.OpenLocalPlot })))
 
@@ -63,27 +69,14 @@ interface PlotChooser {
   detach?: () => void
   plotRef?: (node: HTMLButtonElement | null) => void
 }
-function PlotSelect({ id, select, plots, attach, plotRef }: Omit<PlotChooser, 'detach'> & { id: string }) {
-  const trigger = useRef<HTMLButtonElement | null>(null)
-  const registerTrigger = useCallback(
-    (button: HTMLButtonElement | null) => {
-      trigger.current = button
-      plotRef?.(button)
-    },
-    [plotRef],
-  )
+function PlotSelect({ id, select, plots, plotRef }: Omit<PlotChooser, 'attach' | 'detach'> & { id: string }) {
   return (
     <StyledSelect
-      triggerRef={registerTrigger}
+      triggerRef={plotRef}
       aria-label="Forest plot"
       className={SELECT + ' w-full max-w-[186px] font-semibold sm:min-w-[165px]'}
       value={id}
-      onValueChange={(value) => {
-        // The menu's search box unmounts. Give the file dialog a stable focus target for Cancel.
-        if (value === 'file' || value === 'potree' || value === 'open') trigger.current?.focus({ preventScroll: true })
-        if (value === 'open') attach()
-        else select(value)
-      }}
+      onValueChange={select}
     >
       {plots.map((plot) => (
         <option key={plot} value={plot}>
@@ -96,9 +89,6 @@ function PlotSelect({ id, select, plots, attach, plotRef }: Omit<PlotChooser, 'd
                 : 'BC core ' + plot}
         </option>
       ))}
-      <option value="file">Open LAS or LAZ…</option>
-      <option value="potree">Open Potree 2…</option>
-      <option value="open">Open survey file…</option>
     </StyledSelect>
   )
 }
@@ -247,7 +237,7 @@ function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
       <p>
         <strong>Surface and voxels</strong> use matching returns before the draw limit. Voxel heights use half-open
         bands from 0 m and exclude negative heights. Surface cells use all filtered heights. Empty cells stay blank. Use
-        the Tiles view, where available, for independently computed plot metrics.
+        Tile metrics in the Raster menu, where available, for independently computed plot metrics.
       </p>
       <p>
         <strong>Camera</strong> · Canopy uses a 60° perspective at 1×. The six axis views, voxels and surface grids use
@@ -256,7 +246,7 @@ function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
       <p>
         <strong>Navigation</strong> · Drag to orbit, Shift + drag to pan and scroll to zoom. On a phone, pinch or pan
         with two fingers. Focus the scene and use arrow keys, Shift + arrows, + or −, Home or 1–6. N faces north. T
-        toggles a section. D measures two returns. Click to inspect a return or press Enter to inspect the centre.
+        opens the cross-section. D measures two returns. Click to inspect a return or press Enter to inspect the centre.
         Escape clears the pick.
       </p>
       {notices && (
@@ -283,6 +273,34 @@ interface ExploreProps extends PlotChooser {
   navigate: (hash: string) => void
   attachDetail: (ready: () => void) => void
 }
+/** Where the Layers panel has what older links and other panels call a view. */
+const PANEL_ROWS = {
+  rasters: 'rasters',
+  tiles: 'tiles',
+  counts: 'source',
+  structure: 'branches',
+  acquisition: 'scanner',
+} as const
+
+function linkedRow(panel: Panel | null, hash: string): LayerFocus | null {
+  if (panel && panel in PANEL_ROWS) return PANEL_ROWS[panel as keyof typeof PANEL_ROWS]
+  const p = new URLSearchParams(hash.slice(1, 2001))
+  if (p.get('view') === 'tiles') return 'tiles'
+  // These layers wait for a file, so a link to one has nothing to show until its row is open.
+  return (['branches', 'scanner', 'occlusion'] as const).find((key) => p.get('with')?.split(',').includes(key)) ?? null
+}
+
+/** Layers of its own that the sample of one tile can have. Every other view covers the whole plot. */
+const DETAIL_LAYERS: readonly ExplorerView[] = ['structure', 'acquisition', 'catalog']
+
+/** The stacked sheet that shows what an older flat sheet did. */
+const RASTER_KINDS: Partial<Record<BackdropKey, RasterKind>> = {
+  dtm: 'terrain',
+  dsm: 'surface',
+  chm: 'canopy',
+  tiles: 'tiles',
+}
+
 const hiddenPoints = { visible: false, colour: 'height', size: 2 } as const
 
 function Explore({
@@ -302,8 +320,9 @@ function Explore({
     const candidate = readPanel(initialHash)
     return candidate && supportsPanel(candidate, cloud, plots) ? candidate : null
   })
-  const [extra, setExtra] = useState<SeparateView | null>(start && !isScenePanel(start) ? start : null)
-  const [tool, setTool] = useState<SceneTool | null>(start === 'section' || start === 'boundaries' ? start : null)
+  const [extra, setExtra] = useState<SeparateView | null>(isSeparate(start) ? start : null)
+  const [tool, setTool] = useState<SceneTool | null>(isTool(start) ? start : null)
+  const [findingPlots, setFindingPlots] = useState(start === 'catalog')
   const mobile = useIsMobile()
   const shortLandscape = useMediaQuery('(min-width: 540px) and (max-height: 500px)')
   // A side-by-side viewer needs 268 px of controls, a 12 px divider, 320 px of scene and 8 px of padding.
@@ -313,13 +332,14 @@ function Explore({
   const [desktopPanel, setDesktopPanel] = useState<DatasetMode>('details')
   // Beside the dataset panel a docked list needs a wide window. On smaller ones it opens on request.
   const roomForLayers = useMediaQuery('(min-width: 1180px) and (min-height: 501px)')
-  const [layers, setLayers] = useState<{ open: boolean; rasters: boolean } | null>(
-    start === 'rasters' ? { open: true, rasters: true } : null,
-  )
-  const layersOpen = layers?.open ?? roomForLayers
+  const [layers, setLayers] = useState(() => {
+    const row = linkedRow(start, initialHash)
+    return { open: row ? true : null, focus: { row, request: row ? 1 : 0 } }
+  })
+  const layersOpen = layers.open ?? roomForLayers
+  const closeLayers = () => setLayers((now) => ({ ...now, open: false }))
   const panel = mobile ? phonePanel : desktopPanel
   const changePanel = mobile ? setPhonePanel : setDesktopPanel
-  const onStyles = () => changePanel('style')
   const [downloads, setDownloads] = useState(false)
   const [sessions] = useState(() => plotSessions(initialHash))
   const [sharing, setSharing] = useState<{ panel?: SavedPanel; code?: string } | null>(null)
@@ -334,23 +354,26 @@ function Explore({
     if (mobile) setPhonePanel(null)
   })
   const extras = useSceneExtras(cloud, initialHash)
-  const isTiles = !extra && c.s.mode === 'tiles'
+  const [rastersWanted, setRastersWanted] = useState(false)
   const rasters = useRasterStack(
     cloud,
-    sessions.rasters.initialHash,
-    layersOpen && !extra && !isTiles,
+    initialHash,
+    (layersOpen || rastersWanted) && !extra,
     cloud.id === NAZKO ? survey?.terrain : undefined,
   )
+  // A metric chosen by name waits for the sheet that shows it.
+  const [metricAsked, setMetricAsked] = useState<TileMetric | null>(null)
+  if (metricAsked && rasters.ready) {
+    setMetricAsked(null)
+    rasters.update('tiles', metricPatch(cloud, metricAsked, 'fm'))
+  }
   const closeTool = () => setTool(null)
   // A narrow window has room for one of these beside the scene. The other keeps its drafts until it returns.
   const toolShown = !!tool && (roomForLayers || !layersOpen)
-  const openLayers = (showRasters: boolean) => {
-    setLayers({ open: true, rasters: showRasters })
-  }
-  const separate = extra === 'acquisition' || extra === 'structure'
+  const openLayers = (row: LayerFocus | null) =>
+    setLayers((now) => ({ open: true, focus: { row, request: now.focus.request + 1 } }))
   const canExport = extra === null
-  const savedPanel: SavedPanel | null =
-    extra === 'counts' || extra === 'dates' ? extra : !extra && !isTiles && rasters.visible ? 'rasters' : null
+  const savedPanel: SavedPanel | null = extra === 'dates' ? extra : !extra && rasters.visible ? 'rasters' : null
   const startShare = () => {
     if (!savedPanel) return setSharing({})
     if (savedPanel === 'rasters') {
@@ -369,11 +392,10 @@ function Explore({
     setDownloads(false)
     if (view === 'scene') {
       setExtra(null)
-      if (c.s.mode === 'tiles') c.updateMode('points')
       return
     }
-    const primary = view === 'points' || view === 'surface' || view === 'voxels' || view === 'tiles'
-    if (cloud.detailTile && (view === 'tiles' || (!primary && view !== 'section' && view !== 'boundaries'))) {
+    const primary = view === 'points' || view === 'surface' || view === 'voxels'
+    if (cloud.detailTile && !primary && !isTool(view) && !DETAIL_LAYERS.includes(view)) {
       const retained = new URLSearchParams(c.share().slice(1))
       for (const key of [
         'detail',
@@ -395,7 +417,7 @@ function Explore({
       ])
         retained.delete(key)
       retained.set('tile', String(cloud.detailTile))
-      if (primary) retained.set('view', 'tiles')
+      if (view === 'tiles') retained.set('view', view)
       else retained.set('panel', view)
       navigate('#' + retained.toString())
       return
@@ -405,25 +427,34 @@ function Explore({
       c.updateMode(view)
       return
     }
+    if (view === 'tiles') {
+      setExtra(null)
+      aboveHorizon(c)
+      rasters.toggle('tiles', true)
+      return openLayers('tiles')
+    }
     if (!supportsPanel(view, cloud, plots)) return
+    if (view === 'catalog') return setFindingPlots(true)
     c.setRuler(null)
-    if (!isScenePanel(view)) {
+    if (isSeparate(view)) {
       setExtra(view)
       return
     }
     setExtra(null)
-    if (c.s.mode === 'tiles') c.updateMode('points')
-    if (view === 'rasters') {
-      openLayers(true)
-      if (!rasters.visible) rasters.showDefaults()
-      if (c.camera.elevation <= 0) c.setCamera({ ...c.camera, elevation: 28 })
+    if (isTool(view)) {
+      if (toolShown && tool === view) return closeTool()
+      if (!roomForLayers) closeLayers()
+      c.showPoints()
+      if (view === 'section' && !c.s.filters.section) c.changeSection('y')
+      setTool(view)
       return
     }
-    if (toolShown && tool === view) return closeTool()
-    if (!roomForLayers) setLayers({ open: false, rasters: false })
-    c.showPoints()
-    if (view === 'section' && !c.s.filters.section) c.changeSection('y')
-    setTool(view)
+    if (view === 'rasters') {
+      if (!rasters.visible) rasters.showDefaults()
+      aboveHorizon(c)
+    }
+    if (view === 'counts') extras.source.show(true)
+    openLayers(PANEL_ROWS[view])
   }
   const choose = (entry: ViewChoice) => {
     setFinding(null)
@@ -448,9 +479,14 @@ function Explore({
     }
     if (entry.attribute) c.goToAttribute(entry.attribute, entry.model)
     if (entry.field) c.patch({ surface: entry.field, minimum: 1, scale: null, flat: false })
-    if (entry.metric) c.patch({ metric: entry.metric, tileRange: null })
-    if (entry.sheet) {
-      if (c.camera.elevation <= 0) c.setCamera({ ...c.camera, elevation: 28 })
+    if (entry.metric) setMetricAsked(entry.metric)
+    const kind = entry.sheet && RASTER_KINDS[entry.sheet]
+    if (kind && rasters.kinds.includes(kind)) {
+      aboveHorizon(c)
+      rasters.toggle(kind, true)
+      openLayers('rasters')
+    } else if (entry.sheet) {
+      aboveHorizon(c)
       c.patch({ sheet: entry.sheet, hidePoints: false })
     }
     if (entry.view === 'points' && !entry.attribute && !entry.sheet) c.patch({ hidePoints: false })
@@ -476,13 +512,20 @@ function Explore({
           ...(s.tileRange ? { tileRange: s.tileRange.join(',') } : {}),
         }).toString(),
     )
-  const canCapture = !extra && !isTiles && (narrowLandscape ? !panel : !mobile || panel !== 'details')
+  const tileActions: TileActions = {
+    showReturns: c.showTile,
+    detail: cloud.id === NAZKO && survey?.tiles ? openTile : undefined,
+    attach: cloud.id === NAZKO && !survey?.tiles ? () => attachDetail(() => undefined) : undefined,
+  }
+  const canCapture = !extra && (!panel || !(mobile || narrowLandscape))
   const download = async (type: 'image' | 'csv') => {
     setNotice('')
     try {
       if (type === 'image') {
         if (!scene.current) throw Error('No 3D scene is available')
-        downloadBlob(await scene.current.capture(), cloud.id + '-' + s.mode + '.png')
+        const picture = await scene.current.capture()
+        const { source } = extras
+        downloadBlob(source.visible ? await source.annotate(picture) : picture, cloud.id + '-' + s.mode + '.png')
       } else downloadBlob(sceneCsv(c), cloud.id + '-' + s.mode + '.csv')
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'Download failed')
@@ -491,8 +534,8 @@ function Explore({
   const link = () => {
     const url = new URL(window.location.href)
     // One panel fits in a link. Visible rasters need their settings, and a section keeps its band either way.
-    const named = extra ?? (isTiles ? null : rasters.visible ? 'rasters' : tool)
-    url.hash = c.share() + (named ? '&panel=' + named : '')
+    const named = extra ?? (rasters.visible ? 'rasters' : tool)
+    url.hash = c.share() + (extra ? '' : extras.code) + (named ? '&panel=' + named : '')
     return url.href
   }
   return (
@@ -507,27 +550,24 @@ function Explore({
     >
       <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-1.5 sm:px-3">
         <ExplorerBarSlot plot={cloud.id} />
-        <div className="lidar-plot order-1 flex min-w-0 flex-[1_1_170px] items-center gap-2 md:order-none lg:flex-none">
+        <div className="lidar-plot flex min-w-0 flex-[1_1_170px] items-center gap-2 lg:flex-none">
           <Trees className="hidden size-5 shrink-0 text-teal-700 dark:text-teal-300 sm:block" />
           <h1 className="sr-only">LiDAR explorer</h1>
-          <PlotSelect id={cloud.id} select={select} plots={plots} attach={attach} plotRef={plotRef} />
-          {!separate && (
-            <span className="hidden whitespace-nowrap border-l pl-3 text-[11px] leading-4 text-muted-foreground xl:block">
-              <strong className="block text-xs font-medium text-foreground">{num(cloud.ids.length)} returns</strong>
-              {cloud.local
-                ? 'Local file · ' + num(cloud.sourceCount) + ' source'
-                : cloud.detailTile
-                  ? 'Tile ' + cloud.detailTile + ' · Detail sample'
-                  : cloud.tiles || isRevelstoke(cloud.id)
-                    ? 'Sample of ' + num(cloud.sourceCount)
-                    : 'Full core · 0.25 ha'}
-            </span>
-          )}
+          <PlotSelect id={cloud.id} select={select} plots={plots} plotRef={plotRef} />
+          <span className="hidden whitespace-nowrap border-l pl-3 text-[11px] leading-4 text-muted-foreground xl:block">
+            <strong className="block text-xs font-medium text-foreground">{num(cloud.ids.length)} returns</strong>
+            {cloud.local
+              ? 'Local file · ' + num(cloud.sourceCount) + ' source'
+              : cloud.detailTile
+                ? 'Tile ' + cloud.detailTile + ' · Detail sample'
+                : cloud.tiles || isRevelstoke(cloud.id)
+                  ? 'Sample of ' + num(cloud.sourceCount)
+                  : 'Full core · 0.25 ha'}
+          </span>
         </div>
         <ViewSwitcher
           c={c}
           panel={extra}
-          tool={!isTiles && toolShown ? tool : null}
           plots={plots}
           open={open}
           attach={attach}
@@ -538,23 +578,21 @@ function Explore({
           closeFile={() => select('clear-file')}
         />
         <div className="order-1 ml-auto flex shrink-0 items-center gap-0.5 md:order-none lg:ml-0">
-          {!separate && (
-            <Button
-              size="icon-field"
-              variant="ghost"
-              title="Data and controls"
-              aria-label="Data and controls"
-              onClick={() => setInfo(true)}
-            >
-              <Info />
-            </Button>
-          )}
+          <Button
+            size="icon-field"
+            variant="ghost"
+            title="Data and controls"
+            aria-label="Data and controls"
+            onClick={() => setInfo(true)}
+          >
+            <Info />
+          </Button>
           {(canExport || savedPanel) && (
             <Button variant="ghost" size="icon-field" aria-label="Share view" title="Share view" onClick={startShare}>
               <Share2 />
             </Button>
           )}
-          {canExport && !isTiles && (
+          {canExport && (
             <ActionMenu
               label="Export scene"
               trigger={<Download className="size-4" />}
@@ -596,26 +634,7 @@ function Explore({
           </button>
         </div>
       )}
-      {cloud.voxels && (extra === 'counts' || (!extra && s.mode === 'voxels')) && (
-        <div className="flex shrink-0 items-center justify-center gap-4 border-b bg-card px-2 py-1">
-          <TabBar<'voxels' | 'counts'>
-            label="Voxel data"
-            options={[
-              { value: 'voxels', label: 'Loaded returns' },
-              { value: 'counts', label: 'Source · 0.5 m' },
-            ]}
-            value={extra === 'counts' ? 'counts' : 'voxels'}
-            activeClassName="bg-teal-700 text-white dark:bg-teal-700 dark:text-white"
-            onChange={open}
-          />
-          <span className="hidden text-xs text-muted-foreground sm:inline">
-            {extra === 'counts'
-              ? num(cloud.voxels.ids.length) + ' occupied cubes · full survey'
-              : num(c.selection.rows.length) + ' matching returns · display sample'}
-          </span>
-        </div>
-      )}
-      {c.boundary && canExport && !isTiles && tool !== 'boundaries' && (
+      {c.boundary && canExport && tool !== 'boundaries' && (
         <div className="flex items-center justify-between gap-2 border-b bg-teal-50 px-3 py-1.5 text-xs text-teal-900">
           <span>Local boundary applied · {num(c.selection.rows.length)} matching returns</span>
           <button className="shrink-0 font-semibold underline underline-offset-2" onClick={() => open('boundaries')}>
@@ -630,25 +649,9 @@ function Explore({
           c={c}
           panel={extra}
           open={open}
-          plots={plots}
-          select={select}
           survey={survey}
           product={comparison.product}
         />
-      ) : isTiles ? (
-        <Suspense
-          fallback={
-            <p role="status" className="m-auto text-sm">
-              Loading tile controls…
-            </p>
-          }
-        >
-          <TileWorkbench
-            c={c}
-            detail={cloud.id === NAZKO && survey?.tiles ? openTile : undefined}
-            attach={() => attachDetail(() => openTile(s.tile))}
-          />
-        </Suspense>
       ) : (
         <DatasetFrame
           mobile={mobile && !shortLandscape}
@@ -656,17 +659,16 @@ function Explore({
           mode={panel}
           onMode={changePanel}
           details={
-            <DatasetOverview
+            <DatasetOverview c={c} select={select} plots={plots} open={open} onDownload={() => setDownloads(true)} />
+          }
+          toolbar={
+            <QuickToolbar
               c={c}
-              select={select}
-              plots={plots}
-              open={open}
-              onStyles={onStyles}
-              onDownload={() => setDownloads(true)}
+              grids={{ rasters, extras, onRow: openLayers, onOpen: () => setRastersWanted(true) }}
+              tool={toolShown ? tool : null}
+              onTool={open}
             />
           }
-          stylePanel={<ScenePanel key={s.mode} c={c} onSection={() => open('section')} />}
-          toolbar={<QuickToolbar c={c} open={open} onStyles={onStyles} />}
         >
           <SceneStage
             tool={
@@ -691,12 +693,13 @@ function Explore({
                   c={c}
                   rasters={rasters}
                   extras={extras}
-                  rastersOpen={layers?.rasters ?? false}
-                  onStyles={onStyles}
-                  onClose={() => setLayers({ open: false, rasters: false })}
-                  closeButton={
-                    <ClosePanel label="Close layers" onClick={() => setLayers({ open: false, rasters: false })} />
-                  }
+                  tileActions={tileActions}
+                  focus={layers.focus}
+                  onSection={() => {
+                    if (!toolShown || tool !== 'section') open('section')
+                  }}
+                  onClose={closeLayers}
+                  closeButton={<ClosePanel label="Close layers" onClick={closeLayers} />}
                 />
               )
             }
@@ -706,80 +709,59 @@ function Explore({
               scene={scene}
               rasters={rasters}
               extras={extras}
+              tileActions={tileActions}
               layersOpen={layersOpen}
-              onLayers={() => (layersOpen ? setLayers({ open: false, rasters: false }) : openLayers(rasters.visible))}
+              onLayers={() => (layersOpen ? closeLayers() : openLayers(null))}
+              onSection={() => open('section')}
               needsSurvey={needsSurvey}
               onRefine={
                 focus ? setRefining : needsSurvey ? (index) => attachDetail(() => setRefining(index)) : undefined
               }
-              panel={panel === 'style'}
-              onPanel={() => changePanel(panel === 'style' ? null : 'style')}
             />
           </SceneStage>
         </DatasetFrame>
       )}
-      {!separate && extra !== 'catalog' && (
-        <footer className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 px-3 py-1 text-[10px] text-muted-foreground">
-          <span className="min-w-0 truncate">
-            {cloud.local ? (
-              <>
-                {cloud.label} · Local file · {num(cloud.ids.length)} of {num(cloud.sourceCount)} returns
-              </>
-            ) : isRevelstoke(cloud.id) ? (
-              <>
-                <a className="underline underline-offset-2" href={SOURCE} rel="noreferrer" target="_blank">
-                  Liam Irwin · CC BY 4.0
-                </a>{' '}
-                · 3Dtrees {extra === 'dates' ? '3792 / 3793' : cloud.id} ·{' '}
-                {isTiles
-                  ? 'Full-run tiles'
-                  : extra === 'dates'
-                    ? 'Survey comparison'
-                    : !extra && rasters.visible
-                      ? 'Raster layers'
-                      : extra === 'counts'
-                        ? 'Full-run voxels'
-                        : 'Root sample'}
-              </>
-            ) : cloud.tiles ? (
-              <>
-                <a
-                  className="underline underline-offset-2"
-                  href="https://doi.org/10.5281/zenodo.16413742"
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Liam A.K. Irwin · CC BY 4.0
-                </a>{' '}
-                · 3Dtrees 3794 ·{' '}
-                {isTiles
-                  ? 'Full-run tiles'
-                  : extra === 'counts'
-                    ? 'Full-run voxels'
-                    : !extra && rasters.visible
-                      ? 'Raster layers'
-                      : 'Display sample'}
-              </>
-            ) : (
-              'LiDAR BC 093G086 · Original inventory core'
-            )}
-          </span>
-          <span className="hidden shrink-0 sm:inline">
-            {cloud.crs ? 'EPSG:' + cloud.crs : 'Local XY'} ·{' '}
-            {cloud.local && !cloud.local.normalized
-              ? 'Z above minimum · ' + num(cloud.local.originZ, 3) + ' m'
-              : isTiles
-                ? '20 m cells'
-                : extra === 'counts'
-                  ? '0.5 m cubes above terrain'
-                  : !extra && rasters.visible
-                    ? cloud.rasters?.dsm || cloud.rasters?.chm
-                      ? '0.5 m and 1 m grids'
-                      : '1 m grids · Separate vertical references'
-                    : 'Normalized height'}
-          </span>
-        </footer>
-      )}
+      <footer className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 px-3 py-1 text-[10px] text-muted-foreground">
+        <span className="min-w-0 truncate">
+          {cloud.local ? (
+            <>
+              {cloud.label} · Local file · {num(cloud.ids.length)} of {num(cloud.sourceCount)} returns
+            </>
+          ) : isRevelstoke(cloud.id) ? (
+            <>
+              <a className="underline underline-offset-2" href={SOURCE} rel="noreferrer" target="_blank">
+                Liam Irwin · CC BY 4.0
+              </a>{' '}
+              · 3Dtrees {extra === 'dates' ? '3792 / 3793' : cloud.id} ·{' '}
+              {extra === 'dates' ? 'Survey comparison' : !extra && rasters.visible ? 'Raster layers' : 'Root sample'}
+            </>
+          ) : cloud.tiles ? (
+            <>
+              <a
+                className="underline underline-offset-2"
+                href="https://doi.org/10.5281/zenodo.16413742"
+                rel="noreferrer"
+                target="_blank"
+              >
+                Liam A.K. Irwin · CC BY 4.0
+              </a>{' '}
+              · 3Dtrees 3794 · {!extra && rasters.visible ? 'Raster layers' : 'Display sample'}
+            </>
+          ) : (
+            'LiDAR BC 093G086 · Original inventory core'
+          )}
+        </span>
+        <span className="hidden shrink-0 sm:inline">
+          {cloud.crs ? 'EPSG:' + cloud.crs : 'Local XY'} ·{' '}
+          {cloud.local && !cloud.local.normalized
+            ? 'Z above minimum · ' + num(cloud.local.originZ, 3) + ' m'
+            : !extra && rasters.visible
+              ? cloud.rasters?.dsm || cloud.rasters?.chm
+                ? '0.5 m and 1 m grids'
+                : '1 m grids · Separate vertical references'
+              : 'Normalized height'}
+        </span>
+      </footer>
       {refining !== null && focus && (
         <Suspense
           fallback={
@@ -806,6 +788,7 @@ function Explore({
           <SharePanel
             saved={sharing.panel ? { name: sharing.panel, code: sharing.code ?? '' } : undefined}
             c={c}
+            layers={extra ? undefined : extras}
             link={link}
             onClose={() => setSharing(null)}
             onNavigate={navigate}
@@ -827,6 +810,24 @@ function Explore({
             download={(type) => void download(type)}
             onClose={() => setDownloads(false)}
             canCapture={canCapture}
+          />
+        </Suspense>
+      )}
+      {findingPlots && (
+        <Suspense
+          fallback={
+            <div role="status" className="p-2 text-xs">
+              Opening the map…
+            </div>
+          }
+        >
+          <PlotFinder
+            cloud={cloud}
+            survey={survey}
+            plots={plots.filter((id) => id !== 'local')}
+            select={select}
+            onClose={() => setFindingPlots(false)}
+            attach={attach}
           />
         </Suspense>
       )}
@@ -1042,7 +1043,7 @@ export function ExplorerWorkspace({
                   Return to plot
                 </Button>
               )}
-              <PlotSelect id={id} select={select} plots={plots} attach={attach} />
+              <PlotSelect id={id} select={select} plots={plots} />
             </>
           )}
         </div>

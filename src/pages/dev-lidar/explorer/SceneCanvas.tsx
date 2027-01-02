@@ -1,21 +1,7 @@
 import './scene.css'
 import { useId, useMemo, useState } from 'react'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
-import {
-  Box,
-  Check,
-  ChevronUp,
-  Eye,
-  Grid2X2,
-  Layers3,
-  Minus,
-  Plus,
-  RotateCcw,
-  Ruler,
-  Scan,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react'
+import { Box, Check, ChevronUp, Eye, Layers3, Minus, Plus, RotateCcw, Scan, X } from 'lucide-react'
 import { numericDomain } from '@pgmaps/geo-toolkit/scales'
 import { PointScene, type PointSceneHandle } from '@pgmaps/geo-toolkit/visualizations/react'
 import { Button } from '@/components/ui/button'
@@ -28,6 +14,7 @@ import { joinLines, joinPoints, joinTriangles, shiftBy } from './sceneAssembly'
 import type { SceneExtras } from './extras/useSceneExtras'
 import { StackLabels } from './rasters/StackLabels'
 import { StackReading } from './rasters/StackReading'
+import type { TileActions } from './rasters/TileDetails'
 import { stackOutline } from './rasters/stackOutline'
 import type { RasterStack } from './rasters/useRasterStack'
 import { Snowfall } from './Snowfall'
@@ -292,11 +279,11 @@ function SceneLegend({
 export function SceneCanvas({
   c,
   scene,
-  panel,
-  onPanel,
+  onSection,
   onRefine,
   needsSurvey,
   rasters,
+  tileActions,
   extras,
   layersOpen = false,
   onLayers,
@@ -306,11 +293,13 @@ export function SceneCanvas({
   extras?: SceneExtras
   /** Raster sheets drawn below everything else. */
   rasters?: RasterStack
+  /** What can be done with a picked tile. */
+  tileActions?: TileActions
   layersOpen?: boolean
   onLayers?: () => void
   scene: ReadonlyRef<PointSceneHandle>
-  panel: boolean
-  onPanel: () => void
+  /** T opens the cross-section panel. Without one it only sets the band. */
+  onSection?: () => void
   onRefine?: (index: number) => void
   needsSurvey?: boolean
 }) {
@@ -438,7 +427,10 @@ export function SceneCanvas({
             if (/^[1-6]$/.test(e.key)) preset((Object.keys(VIEWS) as (keyof typeof VIEWS)[])[Number(e.key)])
             if (e.key.toLowerCase() === 'n') setCamera({ ...camera, azimuth: 0 })
             if (e.key.toLowerCase() === 'd' && isPoints && !hidden) c.setRuler(ruler ? null : [])
-            if (e.key.toLowerCase() === 't') c.changeSection(s.filters.section ? null : 'y')
+            if (e.key.toLowerCase() === 't') {
+              if (onSection) onSection()
+              else c.changeSection(s.filters.section ? null : 'y')
+            }
           }
         }}
       >
@@ -477,17 +469,6 @@ export function SceneCanvas({
         <div className="lidar-commands pointer-events-none absolute inset-x-0 top-0 z-[2] flex items-start justify-between gap-2 p-2.5 sm:p-4">
           <div className="flex min-w-0 flex-col items-start gap-2">
             <div className={'pointer-events-auto ' + toolbar}>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={panel ? 'Hide controls' : 'Show controls'}
-                aria-pressed={panel}
-                title="Scene controls"
-                onClick={onPanel}
-                className={tool}
-              >
-                <SlidersHorizontal />
-              </Button>
               <StyledSelect
                 className="mx-1 h-8 w-[82px] cursor-pointer rounded border-0 bg-[#102534] pl-1 text-xs text-slate-50 touch:h-10"
                 aria-label="Camera view"
@@ -515,30 +496,6 @@ export function SceneCanvas({
                 className={tool}
               >
                 <RotateCcw />
-              </Button>
-              {isPoints && !hidden && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="Measure distance (D)"
-                  aria-label="Measure distance"
-                  aria-pressed={!!ruler}
-                  onClick={() => c.setRuler(ruler ? null : [])}
-                  className={tool}
-                >
-                  <Ruler />
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-pressed={s.grid}
-                aria-label="Show grid"
-                title="10 m grid"
-                className={tool + ' hidden sm:flex'}
-                onClick={() => c.patch({ grid: !s.grid })}
-              >
-                <Grid2X2 />
               </Button>
             </div>
             {filtered && (
@@ -669,7 +626,7 @@ export function SceneCanvas({
             showPoints={() => c.patch({ hidePoints: false })}
           />
         ) : reading ? (
-          <StackReading rasters={rasters} onClose={() => rasters.setCentre(null)} />
+          <StackReading rasters={rasters} tileActions={tileActions} onClose={() => rasters.setCentre(null)} />
         ) : card ? (
           card
         ) : active ? (
@@ -691,9 +648,10 @@ export function SceneCanvas({
           <Box className="size-3.5 shrink-0 text-teal-300" />
           <span>
             {hidden
-              ? c.backdrop || !stacked
-                ? 'Points hidden'
-                : sheets(stacked)
+              ? [
+                  ...(c.backdrop || !stacked ? ['Points hidden'] : [sheets(stacked)]),
+                  ...(extras?.shown.flatMap((extra) => extra.summary ?? []) ?? []),
+                ].join(' + ')
               : layers
                   .map((l) => num(l.indices.length) + ' ' + (l.kind === 'surface' ? 'cells' : l.kind))
                   .concat(stacked ? sheets(stacked) : [])

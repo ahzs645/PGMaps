@@ -10,16 +10,20 @@ import { LIMITS } from '../../imports/types'
 import { ACTION, Interval, ScaleBar, Section, SELECT } from '../DisplayControls'
 import { RAMPS, resolveRamp, type Ramp } from '../attributes'
 import type { Cloud } from '../cloud'
-import { MetricControls } from './OverlayControls'
+import { MetricControls, metricPatch } from './OverlayControls'
 import { num } from '../viewState'
 import { alignedProduct, localRoles, type Frame, type LocalRole, type Product } from './products'
 import { colourRange, masked, sheetCsv, toSheet, type Sheet } from './stack'
+import { TileDetails, type TileActions } from './TileDetails'
+import type { RasterStack } from './useRasterStack'
 
 export function SheetControls({
   sheet,
   frame,
   cloud,
   canopies,
+  rasters,
+  tileActions,
   onChange,
   onRemove,
 }: {
@@ -27,6 +31,9 @@ export function SheetControls({
   frame: Frame
   cloud: Cloud
   canopies: Product[]
+  /** With the stack, the tile layer lists its tiles and can select one in the scene. */
+  rasters?: RasterStack
+  tileActions?: TileActions
   onChange: (patch: Partial<Sheet>) => void
   onRemove: () => void
 }) {
@@ -120,7 +127,11 @@ export function SheetControls({
               <ArrowLeftRight />
             </Button>
           </div>
-          <ScaleBar domain={domain} gradient={scale.gradient} format={(v) => num(v, 4) + unit} />
+          <ScaleBar
+            domain={domain}
+            gradient={scale.gradient}
+            format={(v) => num(v, sheet.tile?.precision ?? 4) + unit}
+          />
           {sheet.domain[0] !== sheet.domain[1] && (
             <>
               <Interval
@@ -129,7 +140,7 @@ export function SheetControls({
                 unit={unit.trim()}
                 domain={sheet.domain}
                 value={sheet.range}
-                step={sheet.domain[1] - sheet.domain[0] < 2 ? 0.0001 : 0.01}
+                step={sheet.tile ? 10 ** -sheet.tile.precision : sheet.domain[1] - sheet.domain[0] < 2 ? 0.0001 : 0.01}
                 onChange={(range) => onChange({ range })}
               />
               <div className="flex items-center gap-1">
@@ -165,6 +176,15 @@ export function SheetControls({
         </>
       ) : (
         <InlineAlert>No matching values. Empty cells stay unmeasured.</InlineAlert>
+      )}
+      {rasters && sheet.tile && (
+        <TileDetails
+          cloud={cloud}
+          sheet={sheet}
+          rasters={rasters}
+          actions={tileActions}
+          onMetric={(metric) => onChange(metricPatch(cloud, metric, sheet.tile!.mode))}
+        />
       )}
     </Section>
   )

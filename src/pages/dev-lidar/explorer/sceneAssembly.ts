@@ -211,13 +211,15 @@ const CUBE_FACES = [
   [2, 1, 1],
   [2, -1, 1],
 ] as const
+// The two triangles of a face, in half edges along its other two axes.
+const CUBE_CORNERS = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]
+/** Above this many cells a grid is mostly empty, and a number for each would cost more than the cubes. */
+const DENSE_CELLS = 1 << 24
+/** Two cubes side by side still hide their common face when one stands this much higher, in cube edges. */
+const FLUSH = 0.04
 
-/**
- * Cubes as triangles, for layers drawn while the scene's one cube slot is taken. Faces between two cubes are left
- * out. Centres sit on one grid of `size`. `scale` draws each cube smaller about its centre, and then keeps every face.
- * Triangle picks count the cubes from 0.
- */
-export function cubeTriangles(centres: Float32Array, colors: Uint8Array, size: number, scale = 1): SceneGeometry {
+/** Which faces of each cube show, as one bit per entry of CUBE_FACES, with the number of faces in total. */
+function openFaces(centres: Float32Array, size: number, lift?: Float32Array) {
   const n = centres.length / 3
   const cell = new Int32Array(centres.length)
   const low = [0, 0, 0],
@@ -225,50 +227,88 @@ export function cubeTriangles(centres: Float32Array, colors: Uint8Array, size: n
   for (let i = 0; i < centres.length; i++) {
     const k = i % 3
     cell[i] = Math.round((centres[i] - centres[k]) / size)
-    low[k] = Math.min(low[k], cell[i])
-    high[k] = Math.max(high[k], cell[i])
+    if (cell[i] < low[k]) low[k] = cell[i]
+    else if (cell[i] > high[k]) high[k] = cell[i]
   }
   // One empty cell on every side, so a neighbour outside the grid has a number of its own.
   const wide = high[0] - low[0] + 3,
-    deep = high[1] - low[1] + 3
-  const key = (x: number, y: number, z: number) => x - low[0] + 1 + wide * (y - low[1] + 1 + deep * (z - low[2] + 1))
-  const filled = new Set<number>()
-  if (scale === 1) for (let i = 0; i < n; i++) filled.add(key(cell[3 * i], cell[3 * i + 1], cell[3 * i + 2]))
-  const open = (i: number, axis: number, sign: number) => {
-    if (scale !== 1) return true
-    const at = [cell[3 * i], cell[3 * i + 1], cell[3 * i + 2]]
-    at[axis] += sign
-    return !filled.has(key(at[0], at[1], at[2]))
-  }
-  const faces: number[] = []
+    layer = wide * (high[1] - low[1] + 3),
+    cells = layer * (high[2] - low[2] + 3)
+  const steps = [1, -1, wide, -wide, layer, -layer]
+  const key = new Float64Array(n)
   for (let i = 0; i < n; i++)
-    CUBE_FACES.forEach(([axis, sign], face) => {
-      if (open(i, axis, sign)) faces.push(i * 6 + face)
-    })
-  const positions = new Float32Array(faces.length * 18),
-    rgb = new Uint8Array(faces.length * 18),
-    pickIndices = new Int32Array(faces.length * 2)
+    key[i] = cell[3 * i] - low[0] + 1 + wide * (cell[3 * i + 1] - low[1] + 1) + layer * (cell[3 * i + 2] - low[2] + 1)
+  const open = new Uint8Array(n)
+  let count = 0
+  // Cubes are numbered from 1, so that 0 is an empty cell.
+  const look = (cubeAt: (at: number) => number | undefined) => {
+    for (let i = 0; i < n; i++)
+      for (let face = 0; face < 6; face++) {
+        const other = cubeAt(key[i] + steps[face])
+        // Cubes above each other are lifted together. Ones side by side can be a step apart.
+        if (other && (!lift || face > 3 || Math.abs(lift[i] - lift[other - 1]) <= FLUSH * size)) continue
+        open[i] |= 1 << face
+        count++
+      }
+  }
+  if (cells <= DENSE_CELLS) {
+    const grid = new Int32Array(cells)
+    for (let i = 0; i < n; i++) grid[key[i]] = i + 1
+    look((at) => grid[at])
+  } else {
+    const grid = new Map<number, number>()
+    for (let i = 0; i < n; i++) grid.set(key[i], i + 1)
+    look((at) => grid.get(at))
+  }
+  return { open, count }
+}
+
+/**
+ * Cubes as triangles, for layers drawn while the scene's one cube slot is taken. Faces between two cubes are left
+ * out. Centres sit on one grid of `size`. `scale` draws each cube smaller about its centre, and then keeps every face.
+ * `lift` raises each cube off the grid, the same for every cube of a column, so they can stand on uneven ground.
+ * Triangle picks count the cubes from 0.
+ */
+export function cubeTriangles(
+  centres: Float32Array,
+  colors: Uint8Array,
+  size: number,
+  scale = 1,
+  lift?: Float32Array,
+): SceneGeometry {
+  const n = centres.length / 3
+  const { open, count } =
+    scale === 1 ? openFaces(centres, size, lift) : { open: new Uint8Array(n).fill(63), count: n * 6 }
+  const positions = new Float32Array(count * 18),
+    rgb = new Uint8Array(count * 18),
+    pickIndices = new Int32Array(count * 2)
   const half = (size * scale) / 2
-  faces.forEach((code, f) => {
-    const i = Math.floor(code / 6)
-    const [axis, sign, shade] = CUBE_FACES[code % 6]
-    const u = (axis + 1) % 3,
-      v = (axis + 2) % 3
-    ;[
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, -1],
-      [1, 1],
-      [-1, 1],
-    ].forEach(([a, b], corner) => {
-      const at = f * 18 + corner * 3
-      positions[at + axis] = centres[3 * i + axis] + sign * half
-      positions[at + u] = centres[3 * i + u] + a * half
-      positions[at + v] = centres[3 * i + v] + b * half
-      for (let k = 0; k < 3; k++) rgb[at + k] = colors[3 * i + k] * shade
-    })
-    pickIndices[2 * f] = pickIndices[2 * f + 1] = i
-  })
+  let f = 0
+  for (let i = 0; i < n; i++) {
+    const c = 3 * i
+    const rise = lift ? lift[i] : 0
+    for (let face = 0; face < 6; face++) {
+      if (!(open[i] & (1 << face))) continue
+      const [axis, sign, shade] = CUBE_FACES[face]
+      const u = (axis + 1) % 3,
+        v = (axis + 2) % 3
+      const flat = centres[c + axis] + sign * half,
+        r = colors[c] * shade,
+        g = colors[c + 1] * shade,
+        b = colors[c + 2] * shade
+      for (let corner = 0; corner < 6; corner++) {
+        const at = f * 18 + corner * 3
+        positions[at + axis] = flat
+        positions[at + u] = centres[c + u] + CUBE_CORNERS[2 * corner] * half
+        positions[at + v] = centres[c + v] + CUBE_CORNERS[2 * corner + 1] * half
+        positions[at + 2] += rise
+        rgb[at] = r
+        rgb[at + 1] = g
+        rgb[at + 2] = b
+      }
+      pickIndices[2 * f] = pickIndices[2 * f + 1] = i
+      f++
+    }
+  }
   return { positions, colors: rgb, pickIndices }
 }

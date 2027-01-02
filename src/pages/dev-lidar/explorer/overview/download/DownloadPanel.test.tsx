@@ -229,7 +229,6 @@ describe('LiDAR data and exports', () => {
       expect(ui.data.source).toMatchObject({ catalogue: { id: record } })
       expect(ui.data.csv.product).toBe('points')
       expect(ui.data.tileTable).toMatchObject({ side, tiles: side * side, metrics: 27, rows: 2 * side * side })
-      expect(ui.control('Scene image · PNG')).toBeUndefined()
       ui.control('All tile metrics · CSV')!.props.onClick()
       const [csv, filename] = vi.mocked(downloadText).mock.calls[0]
       expect(filename).toContain(id + '-' + side * side)

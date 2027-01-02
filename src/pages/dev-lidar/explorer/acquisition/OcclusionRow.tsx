@@ -1,27 +1,21 @@
 import { Boxes } from 'lucide-react'
-import { LayerBranch, LayerEye } from '@/components/map-layers/LayerTree'
-import type { SceneController } from '../useScene'
 import type { SceneExtras } from '../extras/useSceneExtras'
-import { useRowOpen } from '../extras/rowFocus'
+import type { SceneController } from '../useScene'
+import { CollectionRow } from './CollectionRow'
 
-export function OcclusionRow({ extras }: { c: SceneController; extras: SceneExtras }) {
-  const layer = extras.occlusion
-  const [open, setOpen] = useRowOpen('occlusion')
+export function OcclusionRow({ c, extras }: { c: SceneController; extras: SceneExtras }) {
+  const Settings = extras.acquisition.source.file?.code.OcclusionSettings
   return (
-    <li data-scene-layer="occlusion">
-      <LayerBranch
-        name="Occlusion voxels"
-        icon={<Boxes className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
-        muted={!layer.visible}
-        open={open}
-        toggle={() => setOpen(!open)}
-        guide={false}
-        actions={
-          <LayerEye visible={layer.visible} label="Occlusion voxels" onToggle={() => layer.show(!layer.visible)} />
-        }
-      >
-        <p>Settings</p>
-      </LayerBranch>
-    </li>
+    <CollectionRow
+      extras={extras}
+      layerKey="occlusion"
+      name="Occlusion voxels"
+      title="Space the scanner saw, or could not see, from a local file"
+      icon={<Boxes className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+      about="No visibility grid comes with this plot. Open a file of classified voxels, or try the example."
+      missing="This file has no occlusion grid."
+    >
+      {Settings && <Settings c={c} extras={extras} />}
+    </CollectionRow>
   )
 }

@@ -121,6 +121,20 @@ describe('layers from outside the returns', () => {
   it('keeps every face of cubes drawn smaller than their cell', () => {
     expect(cubeTriangles(cubes, colors(2), 1, 0.5).positions.length / 9).toBe(2 * 12)
   })
+  it('shows the faces between cubes that are lifted apart, but not within a column', () => {
+    const column = Float32Array.of(...cubes, 0.5, 0.5, 1.5)
+    const level = cubeTriangles(column, colors(3), 1, 1, Float32Array.of(2, 2, 2))
+    expect(level.positions.length / 9).toBe(2 * 14)
+    const step = cubeTriangles(column, colors(3), 1, 1, Float32Array.of(0, 0.5, 0))
+    expect(step.positions.length / 9).toBe(2 * 16)
+    const heights = step.positions.filter((_, i) => i % 3 === 2)
+    expect([Math.min(...heights), Math.max(...heights)]).toEqual([0, 2])
+    expect(heights).toContain(1.5)
+  })
+  it('handles cubes too far apart for a grid of cells', () => {
+    const far = Float32Array.of(...cubes, 4000.5, 4000.5, 4000.5)
+    expect(cubeTriangles(far, colors(3), 1).positions.length / 9).toBe(2 * 16)
+  })
   it('moves picks into a block without touching the unpickable ones', () => {
     const line = { positions: new Float32Array(12), colors: colors(4), pickIndices: Int32Array.of(-1, 3) }
     const moved = numberFrom(line, 100)

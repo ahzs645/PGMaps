@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { num } from '../viewState'
 import { indexAt, tileNumber } from './overlays'
 import { masked, type Sheet } from './stack'
+import { TileButtons, tilePlace, TileValue, type TileActions } from './TileDetails'
 import type { RasterStack } from './useRasterStack'
 
 export function shortLabel(sheet: Sheet) {
@@ -54,9 +55,18 @@ export function StackValues({
   )
 }
 
-export function StackReading({ rasters, onClose }: { rasters: RasterStack; onClose: () => void }) {
-  const { frame, centre, active, products } = rasters
+export function StackReading({
+  rasters,
+  tileActions,
+  onClose,
+}: {
+  rasters: RasterStack
+  tileActions?: TileActions
+  onClose: () => void
+}) {
+  const { frame, centre, active, products, tile, tiles } = rasters
   if (!frame || !centre || !active || !products) return null
+  const pair = active.tile && tile !== null ? tiles?.[tile - 1] : undefined
   const width = active.grid?.width ?? frame.width
   const cell = indexAt(frame, centre, active)
   const metre = indexAt(frame, centre)
@@ -64,7 +74,7 @@ export function StackReading({ rasters, onClose }: { rasters: RasterStack; onClo
     cell < 0
       ? 'Outside selected grid'
       : active.tile
-        ? 'Tile ' + tileNumber(cell, width)
+        ? 'Tile ' + tileNumber(cell, width) + (pair ? ' · ' + tilePlace(pair) : '')
         : 'Cell ' + (Math.floor(cell / width) + 1) + ', ' + ((cell % width) + 1)
   return (
     <section
@@ -81,6 +91,15 @@ export function StackReading({ rasters, onClose }: { rasters: RasterStack; onClo
         {num(centre[0], 2)} E · {num(centre[1], 2)} N
         {metre >= 0 && ' · ' + num(products.counts[metre]) + ' returns in 1 m²'}
       </p>
+      {pair && active.tile && tile !== null && (
+        <>
+          <TileValue pair={pair} metric={active.tile.key} mode={active.tile.mode} />
+          {tileActions && <TileButtons tile={tile} actions={tileActions} />}
+          <p className="text-[11px] leading-4 text-muted-foreground">
+            Measured over the whole tile in the full run. Filters on the returns do not change it.
+          </p>
+        </>
+      )}
       <StackValues rasters={rasters} centre={centre} hidden />
     </section>
   )

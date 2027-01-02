@@ -61,7 +61,6 @@ describe('LiDAR share codes', () => {
     const sessions = plotSessions(raw)
     expect(sessions.rasters.initialHash).toBe(raw)
     expect(sessions.dates.initialHash).toBe('')
-    expect(sessions.counts.initialHash).toBe('')
     sessions.rasters.local = { name: 'private.tif' }
     expect(plotSessions(raw).rasters.local).toBeUndefined()
     for (const key of ['rsActive=local-1', 'rsGap=-3', 'rsMode=custom', 'rsView=NaN', 'file=1', 'svreverse=1']) {
@@ -98,7 +97,10 @@ describe('LiDAR share codes', () => {
     const plot = { ...core, id: '3792', voxels }
     const suffix = '&panel=counts&svmode=centres&svcounts=25%2C40&svreverse=1&svcell=1'
     const raw = code(plot) + suffix
-    expect(shareView(plot, raw, () => base + '#panel=counts', true)).toEqual({ hash: raw, url: null, embed: null })
+    // That page drew its voxels alone, and the scene that replaced it starts the same way.
+    const hash = raw.replace('&shape=', '&noPoints=1&shape=')
+    expect(shareView(plot, raw, () => base + '#panel=counts', true)).toEqual({ hash, url: null, embed: null })
+    expect(validateViewCode(plot, hash)).toEqual({ hash })
     expect(validateViewCode(plot, raw.replace('svcell=1', 'svcell=3'))).toHaveProperty('error')
     expect(validateViewCode(plot, raw.replace('svcell=1', 'svcell=2'))).toHaveProperty('error')
     expect(validateViewCode(core, code(core) + suffix)).toHaveProperty('error')

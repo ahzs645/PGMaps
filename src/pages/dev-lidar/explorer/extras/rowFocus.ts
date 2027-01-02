@@ -17,10 +17,10 @@ export type LayerFocus =
 /** `request` counts up, so asking for the same row twice opens it again. */
 export const RowFocus = createContext<{ row: LayerFocus | null; request: number }>({ row: null, request: 0 })
 
-/** Open state of one row. It opens when a control asks for it, and folds only by hand. */
-export function useRowOpen(row: LayerFocus, startOpen = false) {
+/** Open state of one row. It opens when a control asks for it or for a row inside it, and folds only by hand. */
+export function useRowOpen(row: LayerFocus | readonly LayerFocus[], startOpen = false) {
   const focus = useContext(RowFocus)
-  const asked = focus.row === row ? focus.request : 0
+  const asked = focus.row && [row].flat().includes(focus.row) ? focus.request : 0
   const [open, setOpen] = useState(startOpen || asked > 0)
   const [seen, setSeen] = useState(asked)
   if (asked && asked !== seen) {

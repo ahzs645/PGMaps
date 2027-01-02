@@ -7,7 +7,24 @@ import { joinLines, joinPoints, joinTriangles, numberFrom } from '../sceneAssemb
 import type { Bounds } from '../sceneData'
 import { useBranches } from '../structure/useBranches'
 import { extraList, linkedExtras, supportsExtra } from './extraCode'
-import { EXTRA_BLOCK, EXTRA_PICKS, extraAt, type ExtraKey, type SceneExtra } from './sceneExtra'
+import { EXTRA_BLOCK, EXTRA_NAMES, EXTRA_PICKS, extraAt, type ExtraKey, type SceneExtra } from './sceneExtra'
+
+/** A layer's geometry with the pick numbers of its place in the list. */
+function useNumbered(geometry: SceneExtra['geometry'], slot: number) {
+  const first = EXTRA_PICKS + slot * EXTRA_BLOCK
+  const { points, lines, triangles } = geometry ?? {}
+  return {
+    points: useMemo(() => points && numberFrom(points, first), [points, first]),
+    lines: useMemo(() => lines && numberFrom(lines, first), [lines, first]),
+    triangles: useMemo(() => triangles && numberFrom(triangles, first), [triangles, first]),
+  }
+}
+
+/** The list has a fixed length, so its members can be the dependencies. */
+function useJoined<T, R>(join: (...parts: T[]) => R, parts: T[]) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => join(...parts), parts)
+}
 
 /** Every layer of the scene besides the returns, their grids and the rasters. They last as long as the plot is open. */
 export function useSceneExtras(cloud: Cloud, hash: string) {
@@ -23,24 +40,28 @@ export function useSceneExtras(cloud: Cloud, hash: string) {
   })
   const list: SceneExtra[] = [basemap, source, branches, scanner, occlusion]
   const shown = list.filter((extra) => extra.visible && supportsExtra(cloud, extra.key))
-  const geometries = list.map((extra) => (shown.includes(extra) ? extra.geometry : null))
-  const drawn = useMemo(() => {
-    const shifted = geometries.map((g, slot) => {
-      const first = EXTRA_PICKS + slot * EXTRA_BLOCK
-      return {
-        points: g?.points && numberFrom(g.points, first),
-        lines: g?.lines && numberFrom(g.lines, first),
-        triangles: g?.triangles && numberFrom(g.triangles, first),
-      }
-    })
-    return {
-      points: joinPoints(...shifted.map((g) => g.points)),
-      lines: joinLines(...shifted.map((g) => g.lines)),
-      triangles: joinTriangles(...shifted.map((g) => g.triangles)),
-    }
-    // The list has a fixed length, so its members can be the dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, geometries)
+  const drawing = (extra: SceneExtra) => (shown.includes(extra) ? extra.geometry : null)
+  const parts = [
+    useNumbered(drawing(basemap), 0),
+    useNumbered(drawing(source), 1),
+    useNumbered(drawing(branches), 2),
+    useNumbered(drawing(scanner), 3),
+    useNumbered(drawing(occlusion), 4),
+  ]
+  // One buffer changes at a time during playback. The others keep their identity and stay on the GPU.
+  const points = useJoined(
+    joinPoints,
+    parts.map((g) => g.points),
+  )
+  const lines = useJoined(
+    joinLines,
+    parts.map((g) => g.lines),
+  )
+  const triangles = useJoined(
+    joinTriangles,
+    parts.map((g) => g.triangles),
+  )
+  const drawn = useMemo(() => ({ points, lines, triangles }), [points, lines, triangles])
   const boxes = shown.flatMap((extra) => (extra.bounds ? [extra.bounds] : []))
   return {
     basemap,
@@ -67,6 +88,7 @@ export function useSceneExtras(cloud: Cloud, hash: string) {
       return true
     },
     hideAll: () => shown.forEach((extra) => extra.show(false)),
+    names: shown.map((extra) => EXTRA_NAMES[extra.key]),
     code: extraList(shown.map((extra) => extra.key)) + shown.map((extra) => extra.code ?? '').join(''),
   }
 }

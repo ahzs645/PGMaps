@@ -26,7 +26,7 @@ export const viewGroups = [
   'Prediction layers',
   'Grids and surfaces',
   'Structural metrics',
-  'Local products and examples',
+  'Layers from files',
 ] as const
 export type ViewGroup = (typeof viewGroups)[number]
 export interface ViewChoice {
@@ -118,8 +118,7 @@ export function viewChoices(cloud: Cloud, plots: readonly string[]): ViewChoice[
     keywords: 'camera forest eye dome lighting viridis',
   })
   panel('section', 'Cross-section', 'Position a transect in plan and inspect its vertical profile.', 'slice')
-  if (!cloud.local)
-    panel('catalog', 'Plot catalogue', 'Search the map of available plots and open a survey.', 'location')
+  panel('catalog', 'Find plots', 'Search the map of available plots and open a survey.', 'location catalogue')
   if (cloud.crs)
     panel('boundaries', 'Plot boundaries', 'Clip loaded returns with inclusion and exclusion areas.', 'polygon GeoJSON')
   if (!cloud.local)
@@ -219,7 +218,7 @@ export function viewChoices(cloud: Cloud, plots: readonly string[]): ViewChoice[
       })
   if (supportsOrthophoto(cloud))
     entries.push({
-      group: 'Local products and examples',
+      group: 'Layers from files',
       view: 'points',
       photo: true,
       label: 'Local orthophoto',
@@ -228,16 +227,16 @@ export function viewChoices(cloud: Cloud, plots: readonly string[]): ViewChoice[
     })
   entries.push(
     {
-      group: 'Local products and examples',
+      group: 'Layers from files',
       view: 'structure',
-      label: 'Branch models',
-      description: 'Load tree cylinders, axes and meshes, or try the example.',
-      keywords: 'QSM JSON',
+      label: 'Tree models',
+      description: 'Draw tree cylinders, axes and meshes over the points, or try the example.',
+      keywords: 'QSM JSON branch',
     },
     {
-      group: 'Local products and examples',
+      group: 'Layers from files',
       view: 'acquisition',
-      label: 'Scanner and occlusion',
+      label: 'Scanner path and occlusion',
       description: 'Load scanner positions, paths and visibility, or try the example.',
       keywords: 'trajectory stations pulse JSON',
     },

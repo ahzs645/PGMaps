@@ -27,7 +27,15 @@ export function sourceCell(data: SourceVoxelsData, row: number) {
   }
 }
 
+const ranges = new WeakMap<SourceVoxelsData, ReturnType<typeof measureRanges>>()
+/** Ranges of the whole survey. The layer, its legend and its settings share one measurement. */
 export function sourceRanges(data: SourceVoxelsData) {
+  let found = ranges.get(data)
+  if (!found) ranges.set(data, (found = measureRanges(data)))
+  return found
+}
+
+function measureRanges(data: SourceVoxelsData) {
   const {
     grid,
     voxel_size_m: [size],

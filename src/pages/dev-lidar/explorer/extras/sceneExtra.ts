@@ -9,6 +9,14 @@ import type { Bounds } from '../sceneData'
 export const EXTRA_KEYS = ['basemap', 'source', 'branches', 'scanner', 'occlusion'] as const
 export type ExtraKey = (typeof EXTRA_KEYS)[number]
 
+export const EXTRA_NAMES: Record<ExtraKey, string> = {
+  basemap: 'basemap',
+  source: 'source voxels',
+  branches: 'tree models',
+  scanner: 'scanner path',
+  occlusion: 'occlusion voxels',
+}
+
 /** Everything is in the plot's local metres: X east and Y north of `cloud.origin`, Z in the heights of the returns. */
 export interface ExtraGeometry {
   /** Pick indices count from 0 within this layer, whichever of the three buffers they are in. -1 cannot be picked. */
@@ -22,6 +30,8 @@ export interface SceneGround {
   positions: Float32Array
   uvs: Float32Array
   image: TexImageSource
+  /** Strength over the background in [0, 1]. Defaults to 1. */
+  opacity?: number
 }
 
 export interface SceneExtra {
