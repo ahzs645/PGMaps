@@ -8,10 +8,19 @@
     gap: 4px;
     padding: 6px;
   }
-  .lidar-stage .lidar-navigation,
-  .lidar-stage .lidar-zoom {
+  .lidar-stage .lidar-navigation {
     flex-direction: row;
     gap: 3px;
+  }
+  .lidar-stage .lidar-commands {
+    right: 150px;
+  }
+  .lidar-stage .lidar-navigation button {
+    width: 32px;
+    height: 32px;
+  }
+  .lidar-stage .lidar-zoom {
+    flex-direction: row;
   }
   .lidar-stage .lidar-legend {
     bottom: 6px;
@@ -25,19 +34,13 @@
 
 @container lidar-stage (max-height: 252px) and (max-width: 436px) {
   .lidar-stage .lidar-navigation {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    justify-items: center;
+    flex-direction: column;
   }
-  .lidar-stage .lidar-zoom {
-    grid-column: 1 / span 2;
-    grid-row: 2;
+  .lidar-stage .lidar-commands {
+    right: 74px;
   }
   .lidar-stage .lidar-commands :is(button, select) {
     height: 32px;
-  }
-  .lidar-stage .lidar-commands button:not(.lidar-chip) {
-    width: 32px;
   }
   .lidar-stage .lidar-commands .lidar-chip {
     white-space: nowrap;

@@ -138,9 +138,9 @@ export function useBranches(cloud: Cloud, { start }: ExtraStart) {
           {mode === 'cylinders' ? 'Cylinders at true radius' : mode === 'axes' ? 'Cylinder axes' : 'Mesh surface'}
         </span>
         {synthetic ? (
-          <span className="block text-amber-200">Synthetic example</span>
+          <span className="block text-warning">Synthetic example</span>
         ) : (
-          placement.spot === 'centre' && <span className="block text-amber-200">Not at its real position</span>
+          placement.spot === 'centre' && <span className="block text-warning">Not at its real position</span>
         )}
       </>
     ),

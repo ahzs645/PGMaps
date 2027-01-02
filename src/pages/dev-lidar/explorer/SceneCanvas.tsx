@@ -1,11 +1,13 @@
 import './scene.css'
-import { useId, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
-import { Box, Check, ChevronUp, Eye, Layers3, Minus, Plus, RotateCcw, Scan, X } from 'lucide-react'
+import { Box, Check, ChevronUp, Eye, Scan, X } from 'lucide-react'
 import { numericDomain } from '@pgmaps/geo-toolkit/scales'
-import { PointScene, type PointSceneHandle } from '@pgmaps/geo-toolkit/visualizations/react'
+import { PointScene, type PointSceneHandle, type SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
+import { MAP_CHROME_SURFACE } from '@/components/ui/map-overlay'
+import { PictureScaleBar, type PictureScale } from '@/components/ui/map-scale-bar'
 import { continuous, resolveRamp, valueText, type Range } from './attributes'
 import { ScaleBar } from './DisplayControls'
 import { SheetInspection, sheetNotice, useSheetInspection } from './overlays/SheetInspection'
@@ -17,11 +19,50 @@ import { StackReading } from './rasters/StackReading'
 import type { TileActions } from './rasters/TileDetails'
 import { stackOutline } from './rasters/stackOutline'
 import type { RasterStack } from './rasters/useRasterStack'
+import { SceneControls } from './SceneControls'
 import { Snowfall } from './Snowfall'
 import { SelectionPanel } from './SelectionPanel'
 import { SURFACES, metricDistance } from './sceneData'
 import type { SceneController } from './useScene'
-import { CANOPY, HOME, VIEWS, num } from './viewState'
+import { CANOPY, HOME, MAP_VIEWS, VIEWS, num } from './viewState'
+
+// MapLibre is fetched once the basemap is switched on. The scene itself does not need it.
+const SceneMap = lazy(() => import('./basemap/SceneMap'))
+
+const MapNotice = ({ children }: { children: string }) => (
+  <p
+    role="status"
+    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-background px-3 py-2 text-xs"
+  >
+    {children}
+  </p>
+)
+
+/** The map's scale bar for a level view, where one scale holds for the whole picture. */
+function FlatScale({
+  camera,
+  scene,
+  bounds,
+}: {
+  camera: SceneCamera
+  scene: ReadonlyRef<PointSceneHandle>
+  bounds: readonly number[]
+}) {
+  const scale = useRef<PictureScale>(null)
+  useEffect(() => {
+    const [x, y, z] = [0, 1, 2].map((i) => (bounds[i] + bounds[i + 3]) / 2)
+    const measure = () => {
+      const a = scene.current?.project([x, y, z]),
+        b = scene.current?.project([x + 0.5, y, z])
+      // The middle can be panned out of view. The last scale stays until it is back or the zoom changes.
+      if (a && b) scale.current?.(0.5 / Math.hypot(a[0] - b[0], a[1] - b[1]))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [camera, scene, bounds])
+  return <PictureScaleBar ref={scale} position="bottom-right" />
+}
 
 function selectionNotice(c: SceneController) {
   const { s, picked, cloud, selectedCell, ruler, channel, grid } = c
@@ -61,7 +102,7 @@ function OtherLegends({ c }: { c: SceneController }) {
   const others = c.shownKinds.filter((kind) => kind !== s.mode)
   if (!others.length) return null
   return (
-    <div className="mt-2 w-44 max-w-full space-y-1.5 border-t border-white/20 pt-1.5 text-[11px]">
+    <div className="mt-2 w-44 max-w-full space-y-1.5 border-t border-border pt-1.5 text-[11px]">
       {others.map((kind) => {
         const points = kind === 'points'
         const domain = points ? (s.filters.field ?? channel.domain) : c.grids[kind].domain
@@ -136,10 +177,12 @@ function SceneLegend({
       data-expanded={expanded}
       data-sheet={!!c.backdrop}
       className={
-        'pointer-events-none z-[1] bg-[#0b1925]/95 px-3 py-2 text-xs text-white shadow-sm ring-1 ring-white/10 ' +
+        'pointer-events-none z-[1] px-3 py-2 text-xs text-foreground ' +
+        MAP_CHROME_SURFACE.panel +
+        ' ' +
         (inspecting
-          ? 'flex shrink-0 items-center gap-3 [@container(min-width:640px)]:absolute [@container(min-width:640px)]:bottom-5 [@container(min-width:640px)]:left-5 [@container(min-width:640px)]:block [@container(min-width:640px)]:max-w-[280px] [@container(min-width:640px)]:rounded-md'
-          : 'lidar-legend absolute bottom-3 left-3 max-w-[calc(100%-24px)] rounded-md sm:bottom-5 sm:left-5')
+          ? 'flex shrink-0 items-center gap-3 [@container(min-width:640px)]:absolute [@container(min-width:640px)]:bottom-5 [@container(min-width:640px)]:left-5 [@container(min-width:640px)]:block [@container(min-width:640px)]:max-w-[280px]'
+          : 'lidar-legend absolute bottom-2 mb-[var(--scene-credits,0px)] left-2 max-w-[calc(100%-24px)]')
       }
     >
       {!inspecting && (
@@ -150,7 +193,7 @@ function SceneLegend({
             aria-label="Colour legend details"
             aria-expanded={expanded}
             aria-controls={summaryId}
-            className="gap-1.5 px-2 text-xs hover:bg-white/10 hover:text-white"
+            className="gap-1.5 px-2 text-xs"
             onClick={() => setExpanded(!expanded)}
           >
             {!c.backdrop && ramp && numeric && (
@@ -163,7 +206,7 @@ function SceneLegend({
             <Button
               variant="ghost"
               size="sm"
-              className="gap-1 border-l border-white/15 px-2 text-xs text-teal-100 hover:bg-white/10 hover:text-white"
+              className="gap-1 border-l px-2 text-xs"
               onClick={() => c.toggleLayer('points')}
             >
               <Eye aria-hidden />
@@ -182,7 +225,7 @@ function SceneLegend({
               }
             >
               <span className="font-medium">{label}</span>
-              <span className="text-slate-300">
+              <span className="text-muted-foreground">
                 {points
                   ? units ||
                     (['instance', 'colorId', 'semantic', 'probability', 'species', 'score'].includes(channel.key)
@@ -218,7 +261,7 @@ function SceneLegend({
                       className={
                         'items-center gap-1 ' +
                         (match
-                          ? 'inline-flex rounded-sm bg-teal-100 px-1 font-semibold text-teal-950'
+                          ? 'inline-flex rounded-sm bg-accent px-1 font-semibold text-accent-foreground'
                           : inspecting
                             ? 'hidden [@container(min-width:640px)]:inline-flex'
                             : 'inline-flex')
@@ -241,7 +284,7 @@ function SceneLegend({
                 )}
               </div>
             ) : channel.key === 'instance' ? (
-              <p className="mt-1 text-[11px] text-slate-300">Grey · unassigned</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Grey · unassigned</p>
             ) : null}
           </>
         )}
@@ -252,22 +295,22 @@ function SceneLegend({
             extra.legend && (
               <div
                 key={extra.key}
-                className="mt-2 w-44 max-w-full border-t border-white/20 pt-1.5 text-[11px] first:mt-0 first:border-t-0 first:pt-0"
+                className="mt-2 w-44 max-w-full border-t border-border pt-1.5 text-[11px] first:mt-0 first:border-t-0 first:pt-0"
               >
                 {extra.legend}
               </div>
             ),
         )}
         {!inspecting && c.backdrop && !c.shownKinds.length && (
-          <p className="mt-1 text-[10px] text-teal-100">Select a cell to inspect its value</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">Select a cell to inspect its value</p>
         )}
         {!inspecting && s.sheet && !c.backdrop && (
-          <p className="mt-1 text-[10px] text-teal-100">
+          <p className="mt-1 text-[10px] text-muted-foreground">
             {c.camera.elevation <= 0 ? 'Sheet hidden in side and bottom views' : 'No measured cells for this sheet'}
           </p>
         )}
         {!inspecting && s.hull && (
-          <p className="mt-1 text-[10px] text-teal-100">
+          <p className="mt-1 text-[10px] text-muted-foreground">
             {c.hull ? 'Outline · loaded sample' : 'No polygonal outline for these points'}
           </p>
         )}
@@ -306,21 +349,18 @@ export function SceneCanvas({
   const { s, geometry, cloud, camera, setCamera, selection, ruler } = c
   const { primary, overlay, triangles, layers } = c.layers
   const onlyPoints = s.mode === 'points' && !s.also.length
-  const perspective = onlyPoints && s.projection === 'perspective'
-  const orientations = perspective ? { Canopy: CANOPY } : VIEWS
+  // A map has its own perspective, and is never seen from below.
+  const live = extras?.basemap.place ? extras.basemap : null
+  const perspective = !live && onlyPoints && s.projection === 'perspective'
+  const views = live ? MAP_VIEWS : VIEWS
+  const orientations = perspective ? { Canopy: CANOPY } : views
   const name = Object.entries(orientations).find(
     ([, v]) => v.azimuth === camera.azimuth && v.elevation === camera.elevation,
   )?.[0]
   const preset = (view: keyof typeof VIEWS | 'Canopy') => {
-    if (onlyPoints) c.patch({ projection: view === 'Canopy' ? 'perspective' : 'orthographic' })
+    if (onlyPoints && !live) c.patch({ projection: view === 'Canopy' ? 'perspective' : 'orthographic' })
     setCamera(view === 'Canopy' ? CANOPY : VIEWS[view])
   }
-  const azimuth = (camera.azimuth * Math.PI) / 180
-  // Project grid north into screen space. A horizontal camera may look directly along the north axis.
-  const northX = -Math.sin(azimuth),
-    northY = Math.cos(azimuth) * Math.sin((camera.elevation * Math.PI) / 180)
-  const northVisible = Math.hypot(northX, northY) > 0.001
-  const northAngle = (Math.atan2(northX, northY) * 180) / Math.PI
   const zoom = (factor: number) =>
     setCamera((old) => {
       const zoom = Math.max(0.5, Math.min(30, old.zoom * factor))
@@ -359,9 +399,8 @@ export function SceneCanvas({
     return [x0, y0, placed.lower, x1, y1, layers.length ? high : stackTop]
   }, [placed, c.bounds, layers.length, stackTop])
   const bounds = extras ? extras.fit(plotBounds) : plotBounds
-  const ground = extras?.ground && camera.elevation > 0 ? extras.ground : undefined
-  // Scenery goes under the lowest sheet. At the height of the plot it would cover the sheets below the returns.
-  const groundHeight = placed?.lower ?? (c.backdrop ? c.backdrop.lower + c.sheetLift : 0)
+  // On a map the lowest sheet lies on the ground, which would hide the sheets below the returns.
+  const lowest = placed?.lower ?? (c.backdrop?.lower ?? 0) + c.sheetLift
   if (!geometry) return null
   const filtered = selection.rows.length !== cloud.ids.length
   const isPoints = s.mode === 'points'
@@ -385,13 +424,30 @@ export function SceneCanvas({
     if (hidden) inspection.pick(index)
     else c.pick(index)
   }
-  const toolbar = 'flex items-center rounded-lg border border-white/15 bg-[#102534]/95 p-1 text-white shadow'
-  const tool =
-    'size-8 shrink-0 rounded-md text-slate-100 hover:bg-white/10 hover:text-white aria-pressed:bg-teal-600 aria-pressed:text-white touch:size-10'
+  const drawing = {
+    ...(primary ?? empty),
+    overlayPoints: points,
+    triangles: mesh,
+    bounds,
+    lines,
+    label: cloud.label + ' · ' + (c.shownKinds.join(', ') || sheet?.label || (stacked ? 'raster layers' : 'no layers')),
+    shape: s.shape,
+    pointSize: s.size || undefined,
+    eyeDomeLighting: s.edl,
+    edlStrength: s.strength,
+    gesturePreview: true,
+    selected: layers[0]?.kind === s.mode && c.displayIndex !== -1 ? c.displayIndex : null,
+    pickRadius: hidden && (sheet || stacked) ? 0 : undefined,
+    onPick: pick,
+    onCameraChange: setCamera,
+    camera,
+  }
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[#0b1821]" aria-label="Interactive scene">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Interactive scene">
       <div
-        className="lidar-stage relative min-h-0 flex-1 overflow-hidden"
+        className="lidar-stage relative min-h-0 flex-1 overflow-hidden bg-[#0b1821]"
+        // A map names its sources along the bottom edge. What lies on it stays above them.
+        style={live ? ({ '--scene-credits': '2rem' } as CSSProperties) : undefined}
         data-inspecting={active || reading || !!card || !!inspection.cell || undefined}
         onKeyDownCapture={(e) => {
           if (
@@ -424,7 +480,8 @@ export function SceneCanvas({
         }}
         onKeyDown={(e) => {
           if (e.target instanceof HTMLCanvasElement && !e.altKey && !e.ctrlKey && !e.metaKey) {
-            if (/^[1-6]$/.test(e.key)) preset((Object.keys(VIEWS) as (keyof typeof VIEWS)[])[Number(e.key)])
+            const view = /^[1-6]$/.test(e.key) && (Object.keys(VIEWS) as (keyof typeof VIEWS)[])[Number(e.key)]
+            if (view && view in views) preset(view)
             if (e.key.toLowerCase() === 'n') setCamera({ ...camera, azimuth: 0 })
             if (e.key.toLowerCase() === 'd' && isPoints && !hidden) c.setRuler(ruler ? null : [])
             if (e.key.toLowerCase() === 't') {
@@ -437,40 +494,29 @@ export function SceneCanvas({
         <span role="status" aria-atomic="true" className="sr-only" aria-label="Scene selection">
           {sheet && inspection.cell ? sheetNotice(sheet, inspection.cell) : active ? selectionNotice(c) : ''}
         </span>
-        <PointScene
-          {...(primary ?? empty)}
-          overlayPoints={points}
-          {...(ground ? { ground, groundHeight } : {})}
-          triangles={mesh}
-          ref={scene}
-          bounds={bounds}
-          lines={lines}
-          background={s.snow ? '#183347' : s.light ? '#edf2f5' : perspective ? '#02090e' : '#0b1821'}
-          backgroundTop={perspective && !s.light && !s.snow ? '#24596a' : undefined}
-          fieldOfView={perspective ? 60 : undefined}
-          label={
-            cloud.label + ' · ' + (c.shownKinds.join(', ') || sheet?.label || (stacked ? 'raster layers' : 'no layers'))
-          }
-          shape={s.shape}
-          pointSize={s.size || undefined}
-          eyeDomeLighting={s.edl}
-          edlStrength={s.strength}
-          gesturePreview
-          selected={layers[0]?.kind === s.mode && c.displayIndex !== -1 ? c.displayIndex : null}
-          pickRadius={hidden && (sheet || stacked) ? 0 : undefined}
-          onPick={pick}
-          onCameraChange={setCamera}
-          camera={camera}
-        />
+        {live ? (
+          <Suspense fallback={<MapNotice>Opening the map…</MapNotice>}>
+            <SceneMap {...drawing} basemap={live} lift={-lowest} ref={scene} />
+          </Suspense>
+        ) : (
+          <PointScene
+            {...drawing}
+            ref={scene}
+            background={s.snow ? '#183347' : s.light ? '#edf2f5' : perspective ? '#02090e' : '#0b1821'}
+            backgroundTop={perspective && !s.light && !s.snow ? '#24596a' : undefined}
+            fieldOfView={perspective ? 60 : undefined}
+          />
+        )}
+        {!live && camera.elevation === 90 && <FlatScale camera={camera} scene={scene} bounds={bounds} />}
         {placed && rasters?.frame && (
           <StackLabels scene={scene} camera={camera} rasters={rasters} shift={placed.shift} />
         )}
         {s.snow && <Snowfall />}
-        <div className="lidar-commands pointer-events-none absolute inset-x-0 top-0 z-[2] flex items-start justify-between gap-2 p-2.5 sm:p-4">
+        <div className="lidar-commands pointer-events-none absolute left-0 right-14 top-0 z-[2] flex items-start gap-2 p-2">
           <div className="flex min-w-0 flex-col items-start gap-2">
-            <div className={'pointer-events-auto ' + toolbar}>
+            <div className={'pointer-events-auto flex items-center ' + MAP_CHROME_SURFACE.control}>
               <StyledSelect
-                className="mx-1 h-8 w-[82px] cursor-pointer rounded border-0 bg-[#102534] pl-1 text-xs text-slate-50 touch:h-10"
+                className="h-8 w-[92px] cursor-pointer border-0 bg-transparent pl-2.5 text-xs touch:h-10"
                 aria-label="Camera view"
                 value={name ?? 'custom'}
                 onChange={(e) => preset(e.target.value as keyof typeof VIEWS | 'Canopy')}
@@ -480,29 +526,21 @@ export function SceneCanvas({
                     Custom
                   </option>
                 )}
-                {onlyPoints && <option value="Canopy">Canopy</option>}
-                {Object.keys(VIEWS).map((k) => (
+                {onlyPoints && !live && <option value="Canopy">Canopy</option>}
+                {Object.keys(views).map((k) => (
                   <option value={k} key={k}>
                     {k}
                   </option>
                 ))}
               </StyledSelect>
-              <Button
-                size="icon"
-                variant="ghost"
-                title="Reset camera"
-                aria-label="Reset camera"
-                onClick={() => setCamera(perspective ? CANOPY : HOME)}
-                className={tool}
-              >
-                <RotateCcw />
-              </Button>
             </div>
             {filtered && (
               <div className="pointer-events-auto flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  className="lidar-chip flex items-center gap-2 rounded-md border border-teal-400/40 bg-teal-950 px-2 py-1.5 text-[11px] font-medium text-teal-50"
+                <Button
+                  variant="outline"
+                  size="xs"
+                  touchSize="default"
+                  className="lidar-chip text-[11px]"
                   aria-label={c.canReturn ? 'Leave segment isolation' : 'Clear return filters'}
                   title={c.canReturn ? 'Return to previous view' : 'Clear return filters'}
                   onClick={c.canReturn ? c.leaveIsolation : c.resetFilters}
@@ -513,11 +551,13 @@ export function SceneCanvas({
                       ? 'Segment ' + s.filters.segment + ' · '
                       : ''}
                   {num(selection.rows.length)} matched <X className="size-3.5" />
-                </button>
+                </Button>
                 {selection.rows.length > 0 && !(isPoints && s.ghost) && (
-                  <button
-                    type="button"
-                    className="lidar-chip flex items-center gap-1.5 rounded-md border border-white/20 bg-[#102534] px-2 text-[11px] text-white"
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    touchSize="default"
+                    className="lidar-chip text-[11px]"
                     onClick={() => {
                       c.patch({ fit: !s.fit })
                       setCamera((old) => ({ ...old, zoom: 1, panX: 0, panY: 0 }))
@@ -525,75 +565,22 @@ export function SceneCanvas({
                   >
                     <Scan className="size-3.5" />
                     {s.fit ? 'Fit plot' : 'Fit selection'}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
           </div>
-          <div className="lidar-navigation pointer-events-auto flex flex-col items-center gap-3">
-            <button
-              title={cloud.crs ? 'Face north' : 'Face positive Y'}
-              aria-label={cloud.crs ? 'Face north' : 'Face positive Y'}
-              onClick={() => setCamera({ ...camera, azimuth: 0 })}
-              className="flex size-11 items-center justify-center rounded-full border border-white/25 bg-[#102534] text-white shadow"
-            >
-              <svg viewBox="-22 -22 44 44" className="size-10" aria-hidden="true">
-                {northVisible ? (
-                  <g transform={'rotate(' + northAngle + ')'}>
-                    <text textAnchor="middle" y="-10" fontSize="10" fill="white" fontWeight="600">
-                      {cloud.crs ? 'N' : '+Y'}
-                    </text>
-                    <path d="M0 -8 L6 4 L0 2 L-6 4 Z" fill="#5eead4" />
-                    <path d="M0 14 L6 4 L0 6 L-6 4 Z" fill="#cbd5e1" />
-                  </g>
-                ) : (
-                  <text textAnchor="middle" y="4" fontSize="12" fill="#5eead4" fontWeight="600">
-                    {cloud.crs ? (Math.cos(azimuth) > 0 ? 'N' : 'S') : Math.cos(azimuth) > 0 ? '+Y' : '−Y'}
-                  </text>
-                )}
-              </svg>
-            </button>
-            <div className={toolbar + ' lidar-zoom flex-col'}>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Zoom in"
-                title="Zoom in"
-                className={tool}
-                onClick={() => zoom(1.35)}
-              >
-                <Plus />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Zoom out"
-                title="Zoom out"
-                className={tool}
-                onClick={() => zoom(1 / 1.35)}
-              >
-                <Minus />
-              </Button>
-            </div>
-            {onLayers && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Scene layers"
-                title={layersOpen ? 'Hide layers' : 'Show layers'}
-                aria-expanded={layersOpen}
-                className={
-                  'rounded-lg border border-white/15 text-white shadow hover:bg-slate-700 hover:text-white ' +
-                  (layersOpen ? 'bg-teal-700' : 'bg-[#102534]/95')
-                }
-                onClick={onLayers}
-              >
-                <Layers3 />
-              </Button>
-            )}
-          </div>
         </div>
-        {hidden && !c.backdrop && !stacked && !extras?.content && !ground && (
+        <SceneControls
+          camera={camera}
+          north={!!cloud.crs}
+          onNorth={() => setCamera({ ...camera, azimuth: 0 })}
+          onZoom={zoom}
+          onReset={() => setCamera(perspective ? CANOPY : HOME)}
+          layersOpen={layersOpen}
+          onLayers={onLayers}
+        />
+        {hidden && !c.backdrop && !stacked && !extras?.content && !live && (
           <p
             role="status"
             className="pointer-events-none absolute left-1/2 top-1/2 z-[3] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-background px-4 py-3 text-center text-sm shadow"
@@ -630,7 +617,7 @@ export function SceneCanvas({
         ) : card ? (
           card
         ) : active ? (
-          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col">
+          <div className="pointer-events-none absolute inset-x-0 bottom-[var(--scene-credits,0px)] top-0 z-10 flex flex-col">
             {/* In narrow scenes reserve a strip for the legend below the inspection panel. */}
             <div className="relative min-h-0 flex-1 [@container(min-width:640px)]:static [&>section]:pointer-events-auto">
               <SelectionPanel c={c} rasters={stacked ?? undefined} needsSurvey={needsSurvey} onRefine={onRefine} />
@@ -643,9 +630,9 @@ export function SceneCanvas({
           )
         )}
       </div>
-      <div className="lidar-status flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0d1d29] px-3 py-2 text-[11px] tabular-nums text-slate-300">
+      <div className="lidar-status flex shrink-0 items-center justify-between gap-3 border-t bg-background px-3 py-1.5 text-[11px] tabular-nums text-muted-foreground">
         <span className="flex min-w-0 items-center gap-2">
-          <Box className="size-3.5 shrink-0 text-teal-300" />
+          <Box className="size-3.5 shrink-0" />
           <span>
             {hidden
               ? [
@@ -660,7 +647,11 @@ export function SceneCanvas({
             {cloud.local ? ' · file' : cloud.sourceCount > cloud.ids.length ? ' · sample' : ' · core'}
           </span>
         </span>
-        <span className="hidden lg:inline">Drag to orbit · Shift + drag to pan · Click to inspect</span>
+        <span className="hidden lg:inline">
+          {live
+            ? 'Drag to pan · Right-drag to turn and tilt · Click to inspect'
+            : 'Drag to orbit · Shift + drag to pan · Click to inspect'}
+        </span>
         <span className="shrink-0">
           {cloud.detailTile ? 20 : cloud.size} × {cloud.detailTile ? 20 : cloud.size} m · {num(camera.zoom, 2)}×
         </span>

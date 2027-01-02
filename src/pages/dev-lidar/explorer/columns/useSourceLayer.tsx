@@ -122,7 +122,7 @@ export function useSourceLayer(cloud: Cloud, { hash, start }: ExtraStart): Sourc
       <>
         <p className="mb-1.5 font-medium">Points per {num(size, 2)} m source voxel</p>
         <ScaleBar gradient={scale.gradient} domain={scale.domain as [number, number]} picked={picked} />
-        <p className="mt-1 text-slate-300">{scale.caption} · full survey</p>
+        <p className="mt-1 text-muted-foreground">{scale.caption} · full survey</p>
       </>
     ) : undefined,
     annotate: async (snapshot) => {

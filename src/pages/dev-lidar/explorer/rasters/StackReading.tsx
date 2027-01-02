@@ -79,7 +79,7 @@ export function StackReading({
   return (
     <section
       aria-label="Raster inspection"
-      className="absolute bottom-2.5 left-2.5 right-2.5 z-10 max-h-[48%] space-y-2 overflow-auto overscroll-contain rounded-lg border bg-background/95 p-3 text-xs text-foreground shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-[300px]"
+      className="absolute bottom-2.5 left-2.5 right-2.5 z-10 mb-[var(--scene-credits,0px)] max-h-[48%] space-y-2 overflow-auto overscroll-contain rounded-lg border bg-background/95 p-3 text-xs text-foreground shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-[300px]"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">{title}</h3>

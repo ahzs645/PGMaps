@@ -1,97 +1,80 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Cloud } from '../cloud'
 import type { ExtraStart, SceneExtra } from '../extras/sceneExtra'
 import { surveyDateInfo, validCaptureDate } from '../overview/location/imageryDates'
 import { publicPlot } from '../overview/location/site'
-import type { ImageryPicture, Surface } from './drape'
+import type { DatedImagery } from './imagery'
+import type { Place } from './place'
 import { linkedPicture, pictureCode, type Picture } from './settings'
 
-interface Drawn {
-  surface?: Surface
-  imagery?: ImageryPicture
-  terrain?: ImageBitmap
-  /** What is on the ground now. It stays until the other picture is ready. */
-  shown?: Picture
+export interface PlotImagery extends DatedImagery {
+  /** The closer zoom at which the plot shows the same photo, or null. */
+  sharp: number | null
 }
 
-/** Air photos or shaded relief on the ground round a published plot. Nothing is requested until it is switched on. */
+/**
+ * The live map that a published plot can stand on, with the photo taken closest to its survey. While it is off the scene
+ * has its own canvas and nothing is requested.
+ */
 export function useBasemap(cloud: Cloud, { hash, start }: ExtraStart) {
   const available = publicPlot(cloud)
   const [asked, show] = useState(start)
   const visible = asked && available
   const [picture, choose] = useState(() => linkedPicture(hash))
   const [opacity, setOpacity] = useState(100)
-  const [drawn, setDrawn] = useState<Drawn>({})
-  const [done, setDone] = useState<Partial<Record<Picture, boolean>>>({})
-  const [failed, setFailed] = useState<{ picture: Picture; message: string } | null>(null)
+  const [place, setPlace] = useState<Place | null>(null)
+  const [imagery, setImagery] = useState<PlotImagery | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const ready = !!done[picture]
-  const { surface } = drawn
+  const [mapError, setMapError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!visible || ready) return
+    if (!visible || place) return
+    let open = true
+    import('./place')
+      .then(({ placeOf }) => {
+        if (open) setPlace(placeOf(cloud))
+      })
+      .catch(() => {
+        if (open) setMapError('The map could not be loaded.')
+      })
+    return () => {
+      open = false
+    }
+  }, [cloud, visible, place, attempt])
+
+  const seeking = visible && picture === 'imagery'
+  useEffect(() => {
+    if (!seeking || !place || (imagery && !imagery.undated)) return
     const controller = new AbortController()
     const { signal } = controller
-    const update = (next: Drawn) => {
-      if (!signal.aborted) setDrawn((old) => ({ ...old, ...next }))
-    }
     const load = async () => {
-      const [{ placeOf }, drape] = await Promise.all([import('./place'), import('./drape')])
-      const place = placeOf(cloud)
       const day = surveyDateInfo(cloud)?.date
-      if (!place || !day || signal.aborted) return
-      // Heights that did not come are asked for again with the next picture.
-      const heights = surface?.terrain ? Promise.resolve(surface) : drape.loadSurface(place, signal)
-      if (picture === 'terrain') {
-        const ground = await heights
-        if (!ground.terrain) throw Error('The terrain heights could not be read.')
-        const terrain = await drape.drawRelief(place, ground.terrain.window)
-        update({ surface: ground, terrain, shown: 'terrain' })
-      } else {
-        await Promise.all([
-          heights,
-          drape.drawImagery(place, day, signal, (imagery) => {
-            void heights.then((ground) => update({ surface: ground, imagery, shown: 'imagery' }))
-          }),
-        ])
-      }
-      if (!signal.aborted) setDone((old) => ({ ...old, [picture]: true }))
-    }
-    load().catch((error: unknown) => {
+      if (!day) throw Error('This survey has no date to match a photo to.')
+      const { detailZoom, findImagery } = await import('./imagery')
+      const found = await findImagery(place.lngLat, day, signal)
       if (signal.aborted) return
-      controller.abort()
-      setFailed({ picture, message: error instanceof Error ? error.message : 'The basemap could not be loaded.' })
+      setImagery({ ...found, sharp: null })
+      const sharp = await detailZoom(found, place.lngLat, signal)
+      if (!signal.aborted && sharp) setImagery({ ...found, sharp })
+    }
+    load().catch((cause: unknown) => {
+      if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'The imagery could not be loaded.')
     })
     return () => controller.abort()
-    // The surface is an input only when a load starts. Its own arrival must not restart that load.
+    // The picture that a load sets must not stop the rest of that load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cloud, visible, picture, ready, attempt])
+  }, [cloud, place, seeking, attempt])
 
-  const shown = drawn[picture] && ready ? picture : drawn.shown
-  const image = shown === 'terrain' ? drawn.terrain : drawn.imagery?.image
-  const ground = useMemo(
-    () =>
-      visible && surface && image
-        ? { positions: surface.positions, uvs: surface.uvs, image, opacity: opacity / 100 }
-        : null,
-    [visible, surface, image, opacity],
-  )
-  const error = failed?.picture === picture && !ready ? failed.message : null
-  const capture = drawn.imagery?.capture
+  const taken = validCaptureDate(imagery?.capture?.date) ? imagery.capture.date : null
+  const shown = visible && !mapError
   const layer = {
     key: 'basemap',
     visible,
     show: (next: boolean) => show(next && available),
     geometry: null,
-    ground,
-    summary: visible ? 'basemap' : undefined,
-    legend: ground
-      ? shown === 'terrain'
-        ? 'Terrain © Mapterhorn'
-        : 'Imagery © Esri' +
-          (capture?.provider ? ', ' + capture.provider : '') +
-          (validCaptureDate(capture?.date) ? ' · ' + capture.date : '')
-      : undefined,
+    summary: shown ? 'map' : undefined,
+    legend: shown && picture === 'imagery' && taken ? 'Photo of ' + taken : undefined,
     code: pictureCode(picture),
   } satisfies SceneExtra
   return {
@@ -99,19 +82,21 @@ export function useBasemap(cloud: Cloud, { hash, start }: ExtraStart) {
     available,
     picture,
     choose(next: Picture) {
-      setFailed(null)
+      setError(null)
       choose(next)
     },
     opacity,
     setOpacity,
-    shown,
-    surface: surface ?? null,
-    imagery: drawn.imagery ?? null,
-    loading: visible && !ready && !error,
-    error,
+    /** Set while the scene stands on the map. */
+    place: shown ? place : null,
+    imagery,
+    loading: seeking && !imagery && !error,
+    error: mapError ?? (picture === 'imagery' ? error : null),
+    /** The map cannot be drawn. The scene goes back to its own canvas. */
+    fail: setMapError,
     retry() {
-      setFailed(null)
-      setDone((old) => ({ ...old, [picture]: false }))
+      setError(null)
+      setMapError(null)
       setAttempt((n) => n + 1)
     },
   }

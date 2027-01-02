@@ -74,7 +74,6 @@ export function useSceneExtras(cloud: Cloud, hash: string) {
     drawn,
     /** True when something besides scenery is drawn. */
     content: shown.some((extra) => extra.geometry),
-    ground: basemap.visible ? (basemap.ground ?? null) : null,
     /** The plot's box with every layer that reaches outside it. */
     fit: (box: Bounds): Bounds =>
       boxes.reduce<Bounds>((a, b) => a.map((v, i) => (i < 3 ? Math.min(v, b[i]) : Math.max(v, b[i]))) as Bounds, box),

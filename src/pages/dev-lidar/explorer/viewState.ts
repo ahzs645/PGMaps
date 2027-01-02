@@ -34,6 +34,15 @@ export const VIEWS = {
   Left: { ...HOME, azimuth: 90, elevation: 0 },
   Right: { ...HOME, azimuth: -90, elevation: 0 },
 }
+/** A map is never seen from below. */
+export const MAP_VIEWS = {
+  Orbit: VIEWS.Orbit,
+  Top: VIEWS.Top,
+  Front: VIEWS.Front,
+  Back: VIEWS.Back,
+  Left: VIEWS.Left,
+  Right: VIEWS.Right,
+}
 export type TileMode = 'fm' | 'sat' | 'delta'
 export interface ViewState {
   /** The layer whose style, legend and exports are active. */

@@ -31,7 +31,7 @@ For a feature present on both web and Field, follow [Changing a map on both clie
 
 - Import MapLibre as a namespace (`import * as maplibregl from 'maplibre-gl'`); v6 has no default export, and a test mock must export names, not `default`.
 - `vite.config.ts` aliases the bare `maplibre-gl` to `src/lib/maplibre-gl-entry.ts`, which sets the worker URL before any map exists. MapLibre 6 locates its worker at run time in a way Vite cannot see; without the alias no map loads a tile. Keep the alias exact (`/^maplibre-gl$/`) so `maplibre-gl/dist/...` still reaches the package.
-- deck.gl overlays attach only through the toolkit's `useDeckOverlay` (`@/components/ui/map-deck`), which calls `exposeMapTransform` first. MapLibre 6 moved `map.transform` onto the map's camera, and `@deck.gl/mapbox` 9.3 reads `map.transform.height` on every frame of an interleaved overlay: without the getter each frame threw and no deck.gl layer drew on any map (CCISS, the portal vectors, the AQ and walkability overlays), with only a console error to show for it. Never create a `MapboxOverlay` in a page; check a deck.gl page after any MapLibre or deck.gl upgrade.
+- deck.gl overlays attach only through the toolkit's `useDeckOverlay` (`@/components/ui/map-deck`), which uses `@deck.gl/maplibre`. Never create a `MapboxOverlay` or install `@deck.gl/mapbox`: it reads `map.transform`, which MapLibre 6.19 and later no longer have, so every frame throws and no deck.gl layer draws on any map (CCISS, the portal vectors, the AQ and walkability overlays), with only a console error to show for it. Tests do not catch that; look at a deck.gl page in a browser after any MapLibre or deck.gl upgrade.
 
 ## Licences and private data
 

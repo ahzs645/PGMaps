@@ -6,7 +6,7 @@ import { CLASS_LEGEND, FRACTION_SCALE, STATION_COLOUR, type OcclusionOptions, ty
 /** Said in the legend too, because the row can be folded while the layer is drawn. */
 function Caution({ synthetic, adrift }: { synthetic: boolean; adrift: boolean }) {
   if (!synthetic && !adrift) return null
-  return <span className="block text-amber-200">{synthetic ? 'Synthetic example' : 'Not at its real position'}</span>
+  return <span className="block text-warning">{synthetic ? 'Synthetic example' : 'Not at its real position'}</span>
 }
 
 export function ScannerLegend({
@@ -62,7 +62,7 @@ export function OcclusionLegend({
       ) : (
         <>
           <ScaleBar domain={[0, 1]} gradient={FRACTION_SCALE.gradient} format={(v) => num(v * 100) + '%'} />
-          <span className="block text-slate-300">Grey · not reported</span>
+          <span className="block text-muted-foreground">Grey · not reported</span>
         </>
       )}
       <Caution synthetic={synthetic} adrift={adrift} />

@@ -505,7 +505,8 @@ Local runs read the CCISS folders from the bcdatamapper host. With MapLibre 6,
 deck.gl 9.3's interleaved overlay throws on every frame (`map.transform` is no
 longer exposed, and `@deck.gl/mapbox` reads `map.transform.height`), so nothing
 draws: these measurements put the camera's transform back on the map in the
-harness only. That fault is outside this component and still open.
+harness only. That fault was outside this component. It was fixed in January 2027
+by moving to `@deck.gl/maplibre`, which does not read `map.transform`.
 
 
 ## Legacy client-side analysis (2026-09-27)

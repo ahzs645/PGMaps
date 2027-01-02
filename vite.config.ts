@@ -376,6 +376,8 @@ export default defineConfig({
   // import does not reload a plan in the middle of a drawing.
   optimizeDeps: {
     include: [
+      // The LiDAR adapter imports this by itself. Left out, a second deck.gl and luma.gl load beside the bundled one.
+      '@deck.gl/core',
       'whitebox-wasm',
       'whitebox-wasm/tools',
       'laz-perf',

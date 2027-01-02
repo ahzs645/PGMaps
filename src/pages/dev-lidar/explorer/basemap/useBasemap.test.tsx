@@ -2,12 +2,11 @@ import { act, create } from 'react-test-renderer'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { Cloud } from '../cloud'
 import { PLOTS } from '../usePlot'
-import type { Surface } from './drape'
 import { basemapSettings } from './settings'
 import { useBasemap, type Basemap } from './useBasemap'
 
-const drape = vi.hoisted(() => ({ loadSurface: vi.fn(), drawImagery: vi.fn(), drawRelief: vi.fn() }))
-vi.mock('./drape', () => drape)
+const source = vi.hoisted(() => ({ findImagery: vi.fn(), detailZoom: vi.fn() }))
+vi.mock('./imagery', () => source)
 
 const core: Cloud = {
   id: PLOTS[0],
@@ -23,12 +22,7 @@ const core: Cloud = {
   models: [],
 }
 const local: Cloud = { ...core, local: { normalized: true, format: 3, originZ: 0, segments: false, withheld: 0 } }
-const surface = {
-  positions: new Float32Array(9),
-  uvs: new Float32Array(6),
-  terrain: { window: {}, reference: 700 },
-} as Surface
-const photo = { image: { name: 'photo' }, missing: 0, undated: 0, capture: null, release: { date: '2024-10-10' } }
+const photo = { release: { id: '1', date: '2024-10-10', tiles: 'x' }, capture: { date: '2024-09-01' }, undated: 0 }
 
 let layer: Basemap
 let view: ReturnType<typeof create>
@@ -46,9 +40,8 @@ async function open(cloud: Cloud, hash = '', start = false) {
 }
 beforeEach(() => {
   vi.stubGlobal('fetch', request)
-  drape.loadSurface.mockResolvedValue(surface)
-  drape.drawImagery.mockImplementation(async (_place, _day, _signal, show) => show(photo, true))
-  drape.drawRelief.mockResolvedValue({ name: 'relief' })
+  source.findImagery.mockResolvedValue(photo)
+  source.detailZoom.mockResolvedValue(20)
 })
 afterEach(() => {
   act(() => view.unmount())
@@ -56,74 +49,67 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('never requests anything for a local file, whatever the link or the row asks for', async () => {
-  await open(local, '#with=basemap&ground=terrain', true)
+it('never gives a local file a place, whatever the link or the row asks for', async () => {
+  await open(local, '#with=basemap&ground=map', true)
   act(() => layer.show(true))
   act(() => layer.retry())
   await settle()
-  expect([layer.available, layer.visible, layer.ground, layer.loading]).toEqual([false, false, null, false])
+  expect([layer.available, layer.visible, layer.place, layer.loading]).toEqual([false, false, null, false])
   expect(request).not.toHaveBeenCalled()
-  for (const call of Object.values(drape)) expect(call).not.toHaveBeenCalled()
-  expect(basemapSettings(local, '#ground=terrain')).toBe('')
+  expect(source.findImagery).not.toHaveBeenCalled()
+  expect(basemapSettings(local, '#ground=map')).toBe('')
 })
 
-it('waits to be switched on, then drapes the imagery and credits it', async () => {
+it('waits to be switched on, then has a place and the photo closest to the survey', async () => {
   await open(core)
-  expect(drape.loadSurface).not.toHaveBeenCalled()
+  expect(source.findImagery).not.toHaveBeenCalled()
   act(() => layer.show(true))
   expect(layer.loading).toBe(true)
   await settle()
-  expect(layer.ground).toMatchObject({ positions: surface.positions, image: photo.image, opacity: 1 })
-  expect(layer.loading).toBe(false)
-  expect(layer.legend).toContain('Esri')
-  const { ground } = layer
+  expect(layer.place?.lngLat[0]).toBeCloseTo(-122.75, 1)
+  expect(layer.imagery).toMatchObject({ ...photo, sharp: 20 })
+  expect([layer.loading, layer.legend]).toEqual([false, 'Photo of 2024-09-01'])
   act(() => layer.show(false))
-  expect(layer.ground).toBeNull()
+  expect([layer.place, layer.legend]).toEqual([null, undefined])
   act(() => layer.show(true))
   await settle()
-  expect(layer.ground).toEqual(ground)
-  expect(drape.drawImagery).toHaveBeenCalledTimes(1)
+  expect(source.findImagery).toHaveBeenCalledTimes(1)
 })
 
-it('keeps the last picture until the next one is ready, and heights are read once', async () => {
-  await open(core, '', true)
-  let finish = (_image: unknown) => {}
-  drape.drawRelief.mockReturnValue(new Promise((done) => (finish = done)))
-  act(() => layer.choose('terrain'))
-  await settle()
-  expect([layer.loading, layer.shown]).toEqual([true, 'imagery'])
-  expect(layer.ground?.image).toBe(photo.image)
-  await act(async () => finish({ name: 'relief' }))
-  await settle()
-  expect([layer.loading, layer.shown, layer.code]).toEqual([false, 'terrain', '&ground=terrain'])
-  expect(layer.ground?.image).toEqual({ name: 'relief' })
-  expect(drape.loadSurface).toHaveBeenCalledTimes(1)
-})
-
-it('drops a stale load, shows an error in place of a blank and tries again', async () => {
-  drape.drawImagery.mockImplementation(() => new Promise(() => {}))
-  await open(core, '', true)
-  const signal = drape.drawImagery.mock.calls[0][2] as AbortSignal
-  act(() => layer.choose('terrain'))
-  expect(signal.aborted).toBe(true)
-  await settle()
-  drape.drawImagery.mockRejectedValue(Error('Esri returned HTTP 503.'))
+it('asks Esri for nothing while the map is chosen, and drops a search that is no longer wanted', async () => {
+  await open(core, '#with=basemap&ground=map', true)
+  expect([layer.picture, layer.code, layer.loading]).toEqual(['map', '&ground=map', false])
+  expect(layer.place).not.toBeNull()
+  expect(source.findImagery).not.toHaveBeenCalled()
+  source.findImagery.mockReturnValue(new Promise(() => {}))
   act(() => layer.choose('imagery'))
   await settle()
-  expect(layer.error).toBe('Esri returned HTTP 503.')
-  expect(layer.shown).toBe('terrain')
-  expect(layer.ground).not.toBeNull()
-  drape.drawImagery.mockImplementation(async (_place, _day, _signal, show) => show(photo, true))
-  act(() => layer.retry())
-  await settle()
-  expect([layer.error, layer.shown]).toEqual([null, 'imagery'])
+  const signal = source.findImagery.mock.calls[0][2] as AbortSignal
+  act(() => layer.choose('map'))
+  expect(signal.aborted).toBe(true)
 })
 
-it('reads the choice from a link and leaves the default out', async () => {
-  expect(basemapSettings(core, '#with=basemap&ground=terrain')).toBe('&ground=terrain')
+it('keeps the map when the imagery fails, and tries again', async () => {
+  source.findImagery.mockRejectedValue(Error('Esri returned HTTP 503.'))
+  await open(core, '', true)
+  expect(layer.error).toBe('Esri returned HTTP 503.')
+  expect(layer.place).not.toBeNull()
+  source.findImagery.mockResolvedValue(photo)
+  act(() => layer.retry())
+  await settle()
+  expect([layer.error, layer.imagery?.release]).toEqual([null, photo.release])
+})
+
+it('gives the scene its own canvas back when the map cannot be drawn', async () => {
+  await open(core, '', true)
+  act(() => layer.fail('The map could not be drawn.'))
+  expect([layer.place, layer.error]).toEqual([null, 'The map could not be drawn.'])
+  act(() => layer.retry())
+  expect(layer.place).not.toBeNull()
+})
+
+it('reads the choice from a link and leaves the default out', () => {
+  expect(basemapSettings(core, '#with=basemap&ground=map')).toBe('&ground=map')
   expect(basemapSettings(core, '#with=basemap&ground=imagery')).toBe('')
   expect(basemapSettings(core, '#with=basemap&ground=<x>')).toBe('')
-  await open(core, '#with=basemap&ground=terrain', true)
-  expect([layer.picture, layer.code]).toEqual(['terrain', '&ground=terrain'])
-  expect(drape.drawImagery).not.toHaveBeenCalled()
 })

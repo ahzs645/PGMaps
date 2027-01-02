@@ -268,7 +268,7 @@ export function PickedCard({
   return (
     <section
       aria-label={label}
-      className="pointer-events-auto absolute bottom-2.5 left-2.5 right-2.5 z-10 max-h-[56%] space-y-2 overflow-auto overscroll-contain rounded-lg border bg-background/95 p-3 text-xs text-foreground shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:max-h-[68%] sm:w-[290px]"
+      className="pointer-events-auto absolute bottom-2.5 left-2.5 right-2.5 z-10 mb-[var(--scene-credits,0px)] max-h-[56%] space-y-2 overflow-auto overscroll-contain rounded-lg border bg-background/95 p-3 text-xs text-foreground shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:max-h-[68%] sm:w-[290px]"
     >
       <div className="flex items-start gap-1.5">
         <h3 className="mr-auto min-w-0 break-words font-semibold" role="status">

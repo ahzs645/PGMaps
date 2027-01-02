@@ -25,22 +25,12 @@ export interface ExtraGeometry {
   triangles?: SceneGeometry
 }
 
-/** An image draped over a mesh, drawn below everything else. It is scenery: it is never picked and never fitted. */
-export interface SceneGround {
-  positions: Float32Array
-  uvs: Float32Array
-  image: TexImageSource
-  /** Strength over the background in [0, 1]. Defaults to 1. */
-  opacity?: number
-}
-
 export interface SceneExtra {
   key: ExtraKey
   visible: boolean
   show: (visible: boolean) => void
   /** Null while hidden, loading or empty. Keep the arrays stable: a new one is uploaded to the GPU again. */
   geometry: ExtraGeometry | null
-  ground?: SceneGround | null
   /** What the camera should fit besides the plot. Leave it out for scenery. */
   bounds?: Bounds | null
   /** A few words for the status bar, such as "412 cylinders". */

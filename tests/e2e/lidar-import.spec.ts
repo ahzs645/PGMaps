@@ -40,7 +40,7 @@ test('places GeoKey-only LAS on the map through both the native and fallback rea
   // The same centre (512002 E, 5971002 N) falls six degrees apart in UTM zones 10N and 11N.
   async function check(name: string, bytes: Uint8Array, centre: RegExp) {
     await imports(page).setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) })
-    await expect(page.getByText(name + ' · 80 points · extra fields: none reported')).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByText(name + ' · 80 points · other fields: ')).toBeVisible({ timeout: 45_000 })
     await expect(page.getByText(centre).first()).toBeVisible({ timeout: 15_000 })
   }
   await check('native.las', restorationLas(), /53\.8873\d° N, 122\.8174\d° W/)

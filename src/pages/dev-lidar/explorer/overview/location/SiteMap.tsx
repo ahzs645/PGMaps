@@ -1,6 +1,6 @@
 import { memo, useId, useRef, useState } from 'react'
 import { Maximize, Minus, Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { MapControlGroup, MapControlItem } from '@/components/ui/map-control-button'
 import { useElementSize } from '@/hooks/useElementSize'
 import { TILE_SIZE_M } from '../../tileMetrics'
 import { centre, coordinateText, lonLat, type Site, type Surface, type Point } from './site'
@@ -53,7 +53,6 @@ export function SiteMap({ site, surface, wide = false }: { site: Site; surface: 
     setZoom(1)
   }
   const change = (by: number) => setZoom((z) => Math.max(0.5, Math.min(8, z * by)))
-  const controls = 'rounded bg-[#102534] text-white hover:bg-[#214158] disabled:opacity-50'
   const grid: string[] = []
   const firstX = Math.floor((x - width / (2 * k) - w) / interval)
   const firstY = Math.floor((y - (height / 2 + 2) / k - s) / interval)
@@ -191,40 +190,17 @@ export function SiteMap({ site, surface, wide = false }: { site: Site; surface: 
             </text>
           </g>
         </svg>
-        <div className="absolute right-2 top-2 grid gap-0.5 rounded-md border border-white/20 bg-[#102534] p-0.5">
-          <Button
-            type="button"
-            size="icon-xs"
-            className={controls}
-            title="Zoom in"
-            aria-label="Zoom site in"
-            onClick={() => change(2)}
-            disabled={zoom >= 8}
-          >
-            <Plus />
-          </Button>
-          <Button
-            type="button"
-            size="icon-xs"
-            className={controls}
-            title="Zoom out"
-            aria-label="Zoom site out"
-            onClick={() => change(0.5)}
-            disabled={zoom <= 0.5}
-          >
-            <Minus />
-          </Button>
-          <Button
-            type="button"
-            size="icon-xs"
-            className={controls}
-            title="Fit plot"
-            aria-label="Fit site"
-            onClick={fit}
-          >
-            <Maximize />
-          </Button>
-        </div>
+        <MapControlGroup className="absolute right-2 top-2">
+          <MapControlItem label="Zoom site in" title="Zoom in" onClick={() => change(2)} disabled={zoom >= 8}>
+            <Plus className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Zoom site out" title="Zoom out" onClick={() => change(0.5)} disabled={zoom <= 0.5}>
+            <Minus className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Fit site" title="Fit plot" onClick={fit}>
+            <Maximize className="size-4" />
+          </MapControlItem>
+        </MapControlGroup>
       </div>
       <div className={'space-y-0.5 text-2xs tabular-nums text-muted-foreground ' + (wide ? 'px-3 pb-2' : '')}>
         <p className="flex flex-wrap justify-between gap-x-2">
