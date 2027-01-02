@@ -1,15 +1,29 @@
-// Public planning label positions must survive a camera move without another catalogue read.
+import process from 'node:process'
+
+// Panel mount can precede MapLibre style readiness. Sample real sources only.
 export async function setup({ page }) {
-  await page.waitForFunction(() => document.querySelector('[aria-label="Find a road or label"]'))
-  const layers = await page.evaluate(() => {
-    const style = window.__m.getStyle()
-    return style.layers
-      .filter(
-        ({ id, source }) =>
-          id.startsWith('circle-layer-') && style.sources[source]?.data?.features?.[0]?.properties?.category != null,
-      )
-      .map(({ id }) => id)
-  })
-  if (!layers.length) throw Error('No road radio label layer')
-  return { layers }
+  const pack = process.env.RADIO_GEOMETRY
+  if (pack) {
+    await page.getByRole('tab', { name: 'Layers' }).click()
+    await page.locator('input[type=file][accept*=".geojson"]').setInputFiles(pack)
+    await page.getByText(/shapes loaded/).waitFor({ timeout: 60000 })
+  }
+  const handle = await page.waitForFunction(
+    (includeGeometry) => {
+      const style = globalThis.__m?.getStyle()
+      if (!style?.layers) return false
+      const ids = {}
+      for (const { id, source, type } of style.layers) {
+        const p = style.sources[source]?.data?.features?.[0]?.properties
+        if (!p) continue
+        if (type === 'circle' && p.category != null) ids.label ??= id
+        if (includeGeometry && p.kind === 'zone' && type === 'fill') ids.zone ??= id
+        if (includeGeometry && p.kind === 'road' && type === 'line') ids.road ??= id
+      }
+      return ids.label && (!includeGeometry || (ids.zone && ids.road)) ? Object.values(ids) : false
+    },
+    !!pack,
+    { timeout: 60000, polling: 250 },
+  )
+  return { layers: await handle.jsonValue() }
 }
