@@ -6,6 +6,8 @@ import { SearchInput } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
 import { ExternalLink } from '@/components/ui/text-button'
 import { normalizeBoundarySearchText as normalize } from '@/lib/studyArea/searchIndex'
+import { URBAN_GROUPS, type UrbanTool } from '@/components/dev/DevCard'
+import { devEntries } from '../dev-library/entries'
 import { studioPanels, type PanelKey } from './panels'
 import { urbanViews, type UrbanView } from './views'
 
@@ -25,36 +27,62 @@ const viewTerms: Record<UrbanView, string> = {
     'terrain slope aspect position ridge hollow TPI depression storage surface relief water level LiDAR DEM GeoTIFF 3D',
 }
 
-const groups = {
+interface Tool {
+  label: string
+  href: string
+  search: string
+}
+
+/** Site pages outside the Dev library. Development tools come from `dev-library/entries`. */
+const sitePages: Record<UrbanTool['group'], [label: string, href: string, terms: string][]> = {
   'Land and buildings': [
-    ['LiDAR buildings', '/dev/lidar/buildings/', 'roofs heights 3D models'],
-    ['BC Assessment', '/bc-assessment', 'property assessed values year built'],
+    ['BC Assessment', '/bc-assessment', 'property assessed values year built zoning bylaws parcel'],
     ['ParcelMap', '/misc?tab=parcelmap', 'parcels public land lots'],
     ['Census', '/misc?tab=census', 'population people households'],
     ['Density Lab', '/density-lab', 'regional comparison'],
   ],
   'Travel and streets': [
     ['Walkability', '/misc?tab=walkability', 'pedestrian walking score'],
-    ['Walk and cycle routes', '/dev/flatten/pg', 'flatten walking cycling bike hills grades'],
-    ['Travel times', '/dev/transit', 'isochrones walking bus transit schedule'],
     ['Transit routes', '/pgdata?tab=transit', 'bus stops shelters'],
-    ['Road design', '/dev/forestry/road-design', 'forestry alignment profile cross section cut fill'],
   ],
   Environment: [
     ['Parks and trails', '/pgdata?tab=parks', 'trees amenities recreation flood hazards'],
-    ['Tree canopy', '/dev/lidar/canopy/', 'LiDAR heights density'],
     ['Heat and shade', '/misc?tab=heatShade', 'thermal exposure'],
-    ['Wind vectors', '/dev/aqmap?windBarbs=vector', 'AQMap air quality'],
-    ['Viewshed and sun', '/dev/viewshed', 'terrain visibility skyline solar'],
   ],
   'Maps and data': [
-    ['Mission workbench', '/dev/mmgis', 'MMGIS GIS layers imagery globe'],
     ['Data table', '/dev/data', 'import records filters'],
     ['Index Lab', '/score-builder', 'score builder indicators services education'],
-    ['Local DEM tools', '/dev/viewshed/terrain', 'GeoTIFF elevation terrain viewshed'],
-    ['LiDAR transects', '/dev/lidar/transects/', 'point cloud cross sections'],
   ],
-} as const
+}
+
+const listed = URBAN_GROUPS.map((title) => ({
+  title: title as string,
+  links: [
+    ...sitePages[title].map(([label, href, terms]): Tool => ({ label, href, search: label + ' ' + terms })),
+    ...devEntries.flatMap(({ title: name, href, urban = [] }) =>
+      urban
+        .filter(({ group }) => group === title)
+        .map((tool): Tool => {
+          const label = tool.label ?? name
+          return { label, href: tool.href ?? href, search: [label, name, tool.terms].join(' ') }
+        }),
+    ),
+  ],
+}))
+
+/** Everything else in the Dev library. Shown only by a search, so a new tool is found without being listed here. */
+const unlisted = {
+  title: 'More in the Dev library',
+  links: devEntries
+    .filter(({ href, urban }) => !urban && href !== '/dev/urban')
+    .map(
+      ({ title, href, description, subpages = [] }): Tool => ({
+        label: title,
+        href,
+        search: [title, description, ...subpages.map(({ label }) => label)].join(' '),
+      }),
+    ),
+}
 
 // Arrow keys move focus within the visible group without activating a tool.
 function browseTools(event: KeyboardEvent<HTMLElement>) {
@@ -112,8 +140,8 @@ export function StudioTools({
     if (!targets.length && !matches([label, descriptions[value], viewTerms[value]].join(' '))) return []
     return [{ ...item, target: targets.length === 1 && onPanel ? targets[0] : undefined }]
   })
-  const related = Object.entries(groups)
-    .map(([title, links]) => ({ title, links: links.filter(([label, , aliases]) => matches(label + ' ' + aliases)) }))
+  const related = (filtering ? [...listed, unlisted] : listed)
+    .map(({ title, links }) => ({ title, links: links.filter(({ search }) => matches(search)) }))
     .filter(({ links }) => links.length)
   const count = views.length + related.reduce((sum, group) => sum + group.links.length, 0)
   function enterResults(event: KeyboardEvent<HTMLInputElement>) {
@@ -206,7 +234,7 @@ export function StudioTools({
             {related.map(({ title, links }) => (
               <section key={title} className="flex min-w-0 flex-col items-start">
                 <h3 className="mb-1 text-xs font-semibold">{title}</h3>
-                {links.map(([label, href]) => (
+                {links.map(({ label, href }) => (
                   <ExternalLink key={href} href={href} className="min-h-7 rounded py-1 touch:min-h-10">
                     {label}
                   </ExternalLink>

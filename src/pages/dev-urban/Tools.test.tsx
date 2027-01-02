@@ -2,6 +2,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DialogShell, type DialogShellProps } from '@/components/ui/dialog-shell'
 import { ResultRow } from '@/components/ui/result-list'
+import { URBAN_GROUPS } from '@/components/dev/DevCard'
+import { devEntries } from '../dev-library/entries'
 import { StudioTools } from './Tools'
 import { urbanViews } from './views'
 
@@ -52,8 +54,7 @@ afterEach(() => {
 it('finds each view and each distinct new-tab tool by name', () => {
   expect(input().props['aria-label']).toBe('Find a tool')
   expect(views()).toEqual(urbanViews.map(({ label }) => label))
-  expect(new Set(paths()).size).toBe(20)
-  expect(links()).toHaveLength(20)
+  expect(new Set(paths()).size).toBe(links().length)
   const destinations = links().map((link) => [link.children[0], link.props.href])
   for (const link of panel.root.findAllByType('a')) {
     expect(link.props).toMatchObject({ target: '_blank', rel: 'noopener noreferrer' })
@@ -65,6 +66,29 @@ it('finds each view and each distinct new-tab tool by name', () => {
   for (const { label } of urbanViews) {
     search(label)
     expect(views()).toEqual([label])
+  }
+})
+
+it.each([
+  ['site diagram', '/dev/site-diagram'],
+  ['traffic', '/dev/traffic'],
+  ['bike parking', '/dev/bike-parking'],
+  ['cloudburst', '/dev/cloudburst'],
+  ['indoor', '/dev/indoor-maps'],
+  ['city access', '/dev/access'],
+  ['sidewalks', '/dev/sidewalks'],
+  ['massing', '/dev/site-diagram'],
+])('finds the city tool for “%s”', (term, href) => {
+  search(term)
+  expect(paths()).toContain(href)
+})
+
+it('finds every Dev library page by its title, listed in the studio or not', () => {
+  for (const { title, href, urban } of devEntries) {
+    if (href === '/dev/urban') continue
+    search(title)
+    const targets = urban?.map((tool) => tool.href ?? href) ?? [href]
+    expect(paths().some((path) => targets.includes(path))).toBe(true)
   }
 })
 
@@ -102,7 +126,7 @@ it('clears empty results and restores all choices when reopening after a switch'
   expect(panel.root.findByType(DialogShell).props.open).toBe(false)
   open()
   expect(input().props.value).toBe('')
-  expect(links()).toHaveLength(20)
+  expect(panel.root.findAllByType('section')).toHaveLength(URBAN_GROUPS.length)
 })
 
 it('keeps Tab and composition native and activates only a sole result from the field', () => {

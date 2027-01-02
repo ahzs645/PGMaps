@@ -4,7 +4,7 @@
 
 ## Views
 
-- `shell/views.ts` is the one list of views: ids (`?view=`), menu labels and page titles. Adding one there makes `src/pages/DevCorridor.tsx` ask for its page. Add it to `src/pages/DevLibrary.tsx` too.
+- `shell/views.ts` is the one list of views: ids (`?view=`), menu labels and page titles. Adding one there makes `src/pages/DevCorridor.tsx` ask for its page. Add it to `src/pages/dev-library/entries.ts` too.
 - Every view sits in `CorridorWorkspace` and has a `CorridorHeader`; the menu of views is `CorridorViewMenu`. Never give a view a header, provider or view list of its own. The header ends with the light and dark button.
 - A view with a picture and a side panel uses the `cv-body`, `cv-stage`, `cv-scene`, `cv-heading`, `cv-side` and `cv-scroll` classes of `shell/shell.css`, which also hold the phone layout. Its picture has the shared buttons, scale and credits (`MapControlStack`, `MapScaleBar` or `PictureScaleBar`, `PictureCredits`), never its own.
 - `DevCorridor.tsx` already provides the page's atoms. Never put a second `ToolState` inside a view: its atoms would be a separate copy.
