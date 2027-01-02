@@ -1,6 +1,10 @@
 {
   "about": "Windows, openings and low rooms between the walls of the main building, for the walk through the rooms. See docs/indoor-maps.md.",
   "styles": {
+    "library-gallery": { "low": 0.13, "high": 2.5, "frame": "latch-steel" },
+    "library-end": { "low": 0.7, "high": 2.53, "frame": "latch-steel" },
+    "vestibule": { "low": 0.05, "high": 3.72, "frame": "white-steel", "rails": [1.05, 2.1, 2.9] },
+    "over-vestibule": { "low": 2.15, "high": 3.72, "frame": "white-steel", "rails": [2.9] },
     "timber": { "low": 0.1, "high": 2.1, "frame": "timber-rail", "rails": [0.9] },
     "pale": { "low": 0.1, "high": 2.1, "frame": "glass-frame", "rails": [0.9] },
     "student-life": {
@@ -76,6 +80,9 @@
   "floors": {
     "B": [[76.046, -80.357, 75.724, -81.461, "pale"]],
     "1": [
+      [9.87, -153.55, 10.62, -150.95, "vestibule", 0.9, 1.8],
+      [13.7, -154.17, 14.33, -152.0, "vestibule", 1.1],
+      [10.85, -154.11, 12.42, -154.57, "over-vestibule", 0.8],
       [54.362, -31.435, 58.989, -30.125, "pale", 2.958],
       [22.257, 88.694, 26.491, 89.9, "timber", 0.59, 3.789],
       [17.443, 86.851, 20.912, 87.839, "timber", 0.685, 2.837],
@@ -359,7 +366,17 @@
       [5.92, 98.8, 7.67, 99.86, "north-end"],
       [-0.819, 108.964, 0.616, 106.56, "recess"],
       [2.375, 103.614, 4.102, 100.721, "recess"],
-      [1.24, 106.28, 3.03, 107.34, "over-doors-3", 1.0413]
+      [1.24, 106.28, 3.03, 107.34, "over-doors-3", 1.0413],
+      [44.097, 2.816, 46.11, -4.306, "library-gallery", 1.42, 3.17, 4.87, 6.52],
+      [46.496, -5.673, 48.609, -13.15, "library-gallery", 0.85, 2.55, 4.25, 6.0],
+      [49.004, -14.546, 51.017, -21.668, "library-gallery", 0.88, 2.53, 4.23, 5.98],
+      [52.759, 5.264, 54.771, -1.858, "library-gallery", 1.42, 3.17, 4.87, 6.52],
+      [55.158, -3.225, 57.271, -10.702, "library-gallery", 0.85, 2.55, 4.25, 6.0],
+      [57.665, -12.098, 59.678, -19.22, "library-gallery", 0.88, 2.53, 4.23, 5.98],
+      [52.556, -25.275, 60.255, -23.099, "library-gallery", 1.55, 3.17, 4.83, 6.45],
+      [53.356, -28.105, 61.055, -25.929, "library-gallery", 1.55, 3.17, 4.83, 6.45],
+      [44.586, 3.661, 46.703, 4.259, "library-gallery", 1.15],
+      [48.147, 4.667, 51.9, 5.728, "library-gallery", 1.5, 2.7]
     ],
     "4": [
       [63.279, 149.386, 59.887, 137.727, "timber", 0.737, 1.499, 3.023, 4.548, 6.072, 7.595, 9.119, 10.643],
@@ -412,11 +429,50 @@
       [10.421, -73.484, 10.328, -73.804, "pale"],
       [11.288, -70.508, 11.195, -70.828, "pale"],
       [57.656, 130.336, 57.578, 130.069, "timber"],
-      [45.577, 133.773, 45.51, 133.545, "timber"]
+      [45.577, 133.773, 45.51, 133.545, "timber"],
+      [44.097, 2.816, 46.11, -4.306, "library-gallery", 1.42, 3.17, 4.87, 6.52],
+      [46.496, -5.673, 48.609, -13.15, "library-gallery", 0.85, 2.55, 4.25, 6.0],
+      [49.004, -14.546, 51.017, -21.668, "library-gallery", 0.88, 2.53, 4.23, 5.98],
+      [52.759, 5.264, 54.771, -1.858, "library-gallery", 1.42, 3.17, 4.87, 6.52],
+      [55.158, -3.225, 57.271, -10.702, "library-gallery", 0.85, 2.55, 4.25, 6.0],
+      [57.665, -12.098, 59.678, -19.22, "library-gallery", 0.88, 2.53, 4.23, 5.98],
+      [51.774, -22.326, 59.377, -20.178, "library-end", 1.55, 3.17, 4.83, 6.45],
+      [44.433, 3.649, 52.036, 5.798, "library-end", 1.55, 3.17, 4.83, 6.45]
     ]
   },
   "lids": {
+    "4": [
+      {
+        "what": "Shaft of the lift in the atrium of Building 10: a steel frame that one sees through",
+        "height": 0.15,
+        "open": true,
+        "triangles": [
+          [2.9, -168.7, 5.35, -168.1, 5.75, -169.75],
+          [2.9, -168.7, 5.75, -169.75, 3.25, -170.3]
+        ]
+      }
+    ],
+    "3": [
+      {
+        "what": "Shaft of the lift in the atrium of Building 10: a steel frame that one sees through",
+        "height": 0.15,
+        "open": true,
+        "triangles": [
+          [2.9, -168.7, 5.35, -168.1, 5.75, -169.75],
+          [2.9, -168.7, 5.75, -169.75, 3.25, -170.3]
+        ]
+      }
+    ],
     "2": [
+      {
+        "what": "Shaft of the lift in the atrium of Building 10: a steel frame that one sees through",
+        "height": 0.15,
+        "open": true,
+        "triangles": [
+          [2.9, -168.7, 5.35, -168.1, 5.75, -169.75],
+          [2.9, -168.7, 5.75, -169.75, 3.25, -170.3]
+        ]
+      },
       {
         "what": "Curved room by the atrium",
         "height": 3.0,
@@ -449,6 +505,32 @@
       }
     ],
     "1": [
+      {
+        "what": "Back room of the coffee shop in Building 10: its walls end at a flat roof",
+        "height": 2.3,
+        "triangles": [
+          [3.0, -168.45, 4.7, -167.97, 4.1, -165.85],
+          [3.0, -168.45, 4.1, -165.85, 2.3, -166.35]
+        ]
+      },
+      {
+        "what": "Coffee shop in Building 10: walls 2.45 m high, and nothing over it",
+        "height": 2.45,
+        "open": true,
+        "triangles": [
+          [1.85, -165.95, 5.0, -165.0, 2.55, -156.25],
+          [1.85, -165.95, 2.55, -156.25, -0.55, -157.1]
+        ]
+      },
+      {
+        "what": "Shaft of the lift in the atrium of Building 10: a steel frame that one sees through, over the wall of the coffee shop",
+        "height": 2.45,
+        "open": true,
+        "triangles": [
+          [2.9, -168.7, 5.35, -168.1, 5.75, -169.75],
+          [2.9, -168.7, 5.75, -169.75, 3.25, -170.3]
+        ]
+      },
       {
         "what": "Room 07-217 under its lower ceiling",
         "height": 2.7,
