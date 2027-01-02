@@ -7,6 +7,8 @@ import type { MapRef } from '@/components/ui/map'
 import { InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
 import { formatArea, formatNumber } from '@/lib/format'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { useUndoKeys } from '@/lib/undoKeys'
 import { useAccess } from './dev-urban/access'
 import { useConstraints } from './dev-urban/constraints'
 import { Display } from './dev-urban/Display'
@@ -29,14 +31,23 @@ import { defaultLayers, type Basemap } from './dev-urban/style'
 import { useSun } from './dev-urban/sun'
 import { StudioTools } from './dev-urban/Tools'
 import type { ColorMode, SelectBuilding, StartDraw } from './dev-urban/types'
+import { useDraft } from './dev-urban/useDraft'
 import { useStudio } from './dev-urban/useStudio'
 import { urbanViews, type UrbanView } from './dev-urban/views'
 
 const shortLabel = { plan: 'Plan', scan: 'Scan', street: 'Street', landform: 'Landform' }
 const tabs = urbanViews.map(({ value, label, icon }) => ({ value, icon, ariaLabel: label, label: shortLabel[value] }))
 
-/** One editable project for all four views. The URL selects a view, never a local file. */
 export default function DevUrban() {
+  return (
+    <ToolState>
+      <UrbanStudio />
+    </ToolState>
+  )
+}
+
+/** One editable project for all four views. The URL selects a view, never a local file. */
+function UrbanStudio() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const { view: requestedView, panel: target } = panelTarget(params)
@@ -183,6 +194,8 @@ export default function DevUrban() {
     setColorMode(project.colorMode)
     resetSelection()
   }
+  const draft = useDraft({ project, ready: !loading, onRestore: loadProject })
+  useUndoKeys({ ...(view === 'street' ? street : studio), disabled: active || loading })
 
   const sidebar = (
     <MapSidebarShell
@@ -200,7 +213,8 @@ export default function DevUrban() {
                 disabled={active || loading || !studio.undo}
                 onClick={studio.undo}
                 aria-label="Undo"
-                title="Undo"
+                aria-keyshortcuts="Control+Z Meta+Z"
+                title="Undo (Ctrl+Z)"
               >
                 <Undo2 />
               </Button>
@@ -210,7 +224,8 @@ export default function DevUrban() {
                 disabled={active || loading || !studio.redo}
                 onClick={studio.redo}
                 aria-label="Redo"
-                title="Redo"
+                aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+                title="Redo (Ctrl+Shift+Z)"
               >
                 <Redo2 />
               </Button>
@@ -252,6 +267,7 @@ export default function DevUrban() {
             </div>
           </InlineAlert>
         )}
+        {draft.notice}
         {view !== 'street' && (
           <>
             <StudyArea
@@ -265,7 +281,10 @@ export default function DevUrban() {
               }}
               onSite={changeSite}
               onExample={async (preset) => {
-                if (await studio.example(preset)) resetSelection()
+                const edited = draft.edited
+                if (!(await studio.example(preset))) return
+                resetSelection()
+                if (!edited) draft.settle()
               }}
             />
             <Display
@@ -290,7 +309,11 @@ export default function DevUrban() {
           view={view}
           terrainNote={landform.imageNote}
           suspended={active || loading}
-          onLoad={loadProject}
+          onLoad={(next) => {
+            loadProject(next)
+            draft.settle()
+          }}
+          onSaved={draft.saved}
           onInventory={(next) => {
             studio.replace(next)
             resetSelection()

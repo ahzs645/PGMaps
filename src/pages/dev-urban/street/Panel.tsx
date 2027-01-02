@@ -243,7 +243,7 @@ export function StreetPanel({ editor, onMap, placed }: { editor: StreetEditor; o
               size="sm"
               variant="ghost"
               className="px-2"
-              title="Undo"
+              title="Undo (Ctrl+Z)"
               aria-label="Undo street edit"
               disabled={!undo}
               onClick={undo}
@@ -254,7 +254,7 @@ export function StreetPanel({ editor, onMap, placed }: { editor: StreetEditor; o
               size="sm"
               variant="ghost"
               className="px-2"
-              title="Redo"
+              title="Redo (Ctrl+Shift+Z)"
               aria-label="Redo street edit"
               disabled={!redo}
               onClick={redo}

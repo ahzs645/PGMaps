@@ -108,6 +108,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/site-diagram',
   },
   {
+    id: 'urban-studio',
+    label: 'Urban studio',
+    detail: 'Your saved studies and the recovery copies of unsaved edits.',
+    role: 'work',
+    note: 'Open or remove a save in Urban studio under Project files.',
+    databases: [{ name: 'pgmaps-urban-studio-v1' }],
+    href: '/dev/urban',
+  },
+  {
     id: 'design-lab',
     label: 'Design Lab',
     detail: 'Your maps, stories, styles and uploaded images.',

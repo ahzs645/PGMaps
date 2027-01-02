@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { useOfflineTool } from '@/lib/offline/offlineTools'
+import { keepsOwnKeys, undoKey } from '@/lib/undoKeys'
 import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
 import { screeningForPoint } from '../shell/handoff'
 import { cityCentre, inCity } from './site'
@@ -179,17 +180,11 @@ function Timeline({ d }: { d: Diagram }) {
 function useShortcuts(d: Diagram) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        d.modal ||
-        e.defaultPrevented ||
-        (e.target instanceof HTMLElement &&
-          e.target.closest('input,textarea,select,[role="combobox"],[contenteditable=true],[role=dialog]'))
-      )
-        return
+      if (d.modal || e.defaultPrevented || keepsOwnKeys(e.target)) return
+      const direction = undoKey(e)
       const ctrl = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
-      if (ctrl && key === 'z') d.undo(e.shiftKey ? 'redo' : 'undo')
-      else if (ctrl && key === 'y') d.undo('redo')
+      if (direction) d.undo(direction)
       else if (ctrl && key === 'd' && d.item) d.duplicate()
       else if (ctrl && key === 's') d.dialog('project')
       else if (ctrl && key === 'k') d.dialog('find')

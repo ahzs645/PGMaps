@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { useAtomSet } from '@effect/atom-react'
 import { Download, FolderOpen, Save, Trash2 } from 'lucide-react'
 import { downloadProjectJson, exportProjectJson, importProjectFile } from '@pgmaps/geo-toolkit/projects'
 import { Button } from '@/components/ui/button'
@@ -10,15 +11,25 @@ import type { MapRef } from '@/components/ui/map'
 import { readGeoFile } from '@/lib/geoFileImport'
 import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
+import { useRead } from '@/lib/state/web/hooks'
 import {
   footprintImport,
   inventoryCsv,
-  localStudioProjects,
+  OLDER_SAVES_KEY,
+  olderStudioProjects,
   studioCodec,
   studioFeatures,
   type StudioProject,
 } from './project'
 import { panelToggle } from './panels'
+import {
+  adoptAtom,
+  adoptedAllAtom,
+  openProjectAtom,
+  removeProjectAtom,
+  savedNamesAtom,
+  saveProjectAtom,
+} from './state/library'
 import { MAX_GEOMETRY_BYTES } from './validation'
 import type { Study, UrbanScenario } from './types'
 import type { UrbanView } from './views'
@@ -36,6 +47,7 @@ interface FilesProps {
   suspended: boolean
   onName: (name: string) => void
   onLoad: (project: StudioProject) => void
+  onSaved: (project: StudioProject) => void
   onInventory: (scenario: UrbanScenario) => void
 }
 
@@ -49,10 +61,18 @@ export function ProjectFiles({
   suspended,
   onName,
   onLoad,
+  onSaved,
   onInventory,
 }: FilesProps) {
-  const [saved, setSaved] = useState<string[]>([])
+  const names = useRead(savedNamesAtom)
+  const saved = names.data ?? []
+  const save = useAtomSet(saveProjectAtom, { mode: 'promise' })
+  const open = useAtomSet(openProjectAtom, { mode: 'promise' })
+  const remove = useAtomSet(removeProjectAtom, { mode: 'promise' })
+  const adopt = useAtomSet(adoptAtom, { mode: 'promise' })
+  const adoptedAll = useAtomSet(adoptedAllAtom, { mode: 'promise' })
   const [choice, setChoice] = useState('')
+  const picked = saved.includes(choice) ? choice : (saved[0] ?? '')
   const [unreadable, setUnreadable] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
@@ -67,48 +87,55 @@ export function ProjectFiles({
     },
     [name, scenario, street, project.colorMode, project.areas, baseline, view, suspended, terrainNote],
   )
-  function refresh(projects: StudioProject[]) {
-    const names = projects.map((item) => item.name)
-    setSaved(names)
-    setChoice(names[0] ?? '')
-    setConfirmDelete(false)
-  }
   function failure(reason: unknown) {
     const message = reason instanceof Error ? reason.message : 'Unable to complete this operation.'
     setError(
-      reason instanceof DOMException && reason.name === 'QuotaExceededError'
+      /quota/i.test(message) || (reason instanceof DOMException && reason.name === 'QuotaExceededError')
         ? 'Browser storage is full. Export a JSON file to keep this project.'
         : message,
     )
   }
-  function local(action: 'list' | 'save' | 'load' | 'delete') {
+  /** Copies saves kept in localStorage by an earlier version. They leave it only once all are copied. */
+  async function copyOlder() {
+    const storage = window.localStorage
+    if (storage.getItem(OLDER_SAVES_KEY) === null) return
+    const { projects, invalidCount } = olderStudioProjects(storage).inspect()
+    await adopt(projects)
+    setUnreadable(invalidCount > 0)
+    if (!invalidCount) {
+      storage.removeItem(OLDER_SAVES_KEY)
+      await adoptedAll()
+    }
+  }
+  async function local(action: 'list' | 'save' | 'load' | 'delete') {
     setNote('')
     setError('')
     setConfirmDelete(false)
+    const pending = revision.current
+    setBusy(true)
     try {
-      const store = localStudioProjects(window.localStorage)
-      if (action === 'list' || action === 'load') {
-        const { projects, invalidCount } = store.inspect()
-        setUnreadable(invalidCount > 0)
-        if (action === 'list') refresh(projects)
-        else {
-          const item = projects.find((p) => p.name === choice)
-          if (!item) throw Error('This saved project is no longer available.')
-          onLoad(item)
-          setNote('Loaded saved project.')
-        }
+      if (action === 'list') await copyOlder()
+      if (action === 'load') {
+        const item = await open(picked)
+        if (pending !== revision.current) throw Error('The study changed while the project was opening. Try again.')
+        onLoad(item)
+        setNote('Loaded saved project.')
       }
       if (action === 'save') {
-        refresh(store.save(project))
-        keepStoragePersistent()
+        setChoice(await save(project))
+        onSaved(project)
+        void keepStoragePersistent()
         setNote('Saved on this browser.')
       }
       if (action === 'delete') {
-        refresh(store.remove(choice))
+        await remove(picked)
         setNote('Removed the local save.')
       }
     } catch (reason) {
       failure(reason)
+    } finally {
+      setBusy(false)
+      if (action !== 'load') names.retry()
     }
   }
 
@@ -217,7 +244,7 @@ export function ProjectFiles({
       summary={name}
       summaryWhenCollapsedOnly
       onOpenChange={(open) => {
-        if (open) local('list')
+        if (open) void local('list')
       }}
     >
       <fieldset disabled={busy} className="min-w-0 space-y-3 px-3 pb-3 text-xs">
@@ -234,12 +261,12 @@ export function ProjectFiles({
         </FormField>
         {unreadable && (
           <InlineAlert tone="warning">
-            Some browser saves are unreadable. You can open the available copies and export project JSON. Saving and
-            removal are disabled to protect the original data.
+            Some older saves in this browser are unreadable. The readable ones were copied to this list, and the
+            originals were left as they are.
           </InlineAlert>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Button size="sm" className="gap-1 px-1" onClick={() => local('save')} disabled={unreadable || !name.trim()}>
+          <Button size="sm" className="gap-1 px-1" onClick={() => void local('save')} disabled={!name.trim()}>
             <Save />
             Save project
           </Button>
@@ -258,7 +285,7 @@ export function ProjectFiles({
           <>
             <SelectField
               label="Saved on this browser"
-              value={choice}
+              value={picked}
               onChange={(e) => {
                 setChoice(e.target.value)
                 setConfirmDelete(false)
@@ -271,19 +298,19 @@ export function ProjectFiles({
               ))}
             </SelectField>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button size="sm" variant="outline" onClick={() => local('load')}>
+              <Button size="sm" variant="outline" onClick={() => void local('load')}>
                 <FolderOpen />
                 Load project
               </Button>
               {confirmDelete ? (
                 <>
                   <TextButton onClick={() => setConfirmDelete(false)}>Cancel</TextButton>
-                  <TextButton tone="danger" onClick={() => local('delete')}>
+                  <TextButton tone="danger" onClick={() => void local('delete')}>
                     Confirm removal
                   </TextButton>
                 </>
               ) : (
-                <TextButton tone="danger" disabled={unreadable} onClick={() => setConfirmDelete(true)}>
+                <TextButton tone="danger" onClick={() => setConfirmDelete(true)}>
                   <Trash2 className="size-3.5" />
                   Remove save
                 </TextButton>
@@ -355,7 +382,7 @@ export function ProjectFiles({
           and current street profile. Map layers, analysis settings and elevation files stay out of the project.
         </p>
         {busy && <InlineAlert loading>Preparing file…</InlineAlert>}
-        {error && <InlineAlert tone="error">{error}</InlineAlert>}
+        {(error || names.error) && <InlineAlert tone="error">{error || names.error}</InlineAlert>}
         {note && (
           <InlineAlert tone="success">
             <span role="status">{note}</span>
