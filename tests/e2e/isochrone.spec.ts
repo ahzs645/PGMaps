@@ -98,7 +98,18 @@ test.describe('phone', () => {
   test('the walking tools have separate 44 px touch targets', async ({ page }) => {
     await openDemo(page)
     const controls = page.locator('.walk-zoom button')
-    await expect(controls).toHaveCount(6)
+    // Named, so a button added to the map says which one still needs its touch target checked.
+    await expect
+      .poll(() => controls.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label'))))
+      .toEqual([
+        'Zoom in',
+        'Zoom out',
+        'Reset bearing to north',
+        'Switch to 2D',
+        'Recenter on start',
+        'Use my location',
+        'Save this map as a web page',
+      ])
     const hit = await controls.evaluateAll((buttons) =>
       buttons.every((button) => {
         const { x, y, width, height } = button.getBoundingClientRect()

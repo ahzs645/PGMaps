@@ -28,7 +28,10 @@ jobs:
       - run: node scripts/ensure-document-kit.mjs
       - run: npm run legalkit:prepare
       - name: Check application types
+        # The full project exceeds an 8 GiB heap, as in checks.yml.
         run: npx tsc -b
+        env:
+          NODE_OPTIONS: --max-old-space-size=10240
       - name: Check studio source
         run: npx eslint src/pages/DevUrban.tsx src/pages/dev-urban src/lib/pgCity.ts src/lib/pgCitySheet.ts src/lib/walking.ts src/lib/undoKeys.ts tests/e2e/urban-studio.spec.ts
       # The unit and browser tests read the pinned scraper snapshots in vendor/bcdatamapper
@@ -37,6 +40,8 @@ jobs:
         run: npx vitest run src/pages/dev-urban src/lib/pgCity.test.ts src/lib/gis src/lib/model3d
       - name: Build browser and worker bundles
         run: npx vite build
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
       - run: npx playwright install --with-deps chromium
       - name: Check studio interactions
         run: |
