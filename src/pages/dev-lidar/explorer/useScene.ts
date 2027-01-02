@@ -218,16 +218,8 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     const tileOrigin: [number, number] | undefined = cell
       ? [cell.tile_xmin - cloud.origin[0], cell.tile_ymin - cloud.origin[1]]
       : undefined
-    return guides(
-      cloud.size,
-      s.grid,
-      { section, tile, box: shown.length ? clip : null },
-      base,
-      s.light,
-      tileOrigin,
-      hull,
-    )
-  }, [cloud, s.grid, section, tile, clip, shown, base, s.light, hull])
+    return guides(cloud.size, s.grid, { section, tile, box: clip }, base, s.light, tileOrigin, hull)
+  }, [cloud, s.grid, section, tile, clip, base, s.light, hull])
   const bounds = useMemo<Bounds>(() => {
     const box = selection.bounds
     const grids = shown.length > 0

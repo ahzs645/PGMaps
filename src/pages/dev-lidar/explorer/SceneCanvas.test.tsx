@@ -69,6 +69,16 @@ function read(el: ReactTestInstance): string {
   return el.children.map((v) => (typeof v === 'string' ? v : read(v))).join('')
 }
 
+describe('Clip box', () => {
+  it.each(['points', 'voxels'])('draws the twelve edges of the box over %s', (view) => {
+    const { root, controller } = render('#grid=0&view=' + view)
+    const segments = () => ((root.findByType(PointScene).props as PointSceneProps).lines?.positions.length ?? 0) / 6
+    const before = segments()
+    act(() => controller().filter({ box: { keep: 'inside', low: [0, 0, 0], high: [3, 3, 5] } }))
+    expect(segments()).toBe(before + 12)
+  })
+})
+
 describe('Canopy perspective', () => {
   it.each(['3792', '3793', 'nazko'])('starts a fresh survey %s above the crowns and preserves its view code', (id) => {
     const cloud = { ...fixture(), id }
