@@ -847,7 +847,8 @@ python3 scripts/indoor-maps/wall_posts.py          # about a minute
 python3 scripts/indoor-maps/wall_posts.py --check  # counts only
 ```
 
-On a Mac it fails with numpy 2. Use shapely 2.1 with numpy 1.26.
+On a Mac it fails with numpy 2. Use shapely 2.1 with numpy 1.26. For example:
+`uv run --with "numpy==1.26.4" --with "shapely==2.1.1" python3 scripts/indoor-maps/wall_posts.py`.
 
 The visitor also leaves some columns out and shows only a hole or a disc of
 floor. The script carries the wall across those places, and across short
@@ -1044,6 +1045,8 @@ starts more than 0.6 m up is over the cut and is not on the map. The same work a
 - `lids` has what the visitor draws as walls but which ends lower: the two curved rooms by the atrium on Floor 2, with a ceiling of
   their own, room 07-217, and three tables by the study bay on Floor 1 (`table`). A table is drawn whole from its triangles, in place of the
   visitor's pieces. With `base`, the outline of its foot, it gets a thin top and the foot stands back under it.
+  With `open` nothing lies on the walls, and one looks down over them: the coffee shop of Building 10 (2.45 m) and the steel frame of the lift
+  in its atrium. Such walls end level, and get no ceiling.
 
 **Heights.** The plan has none. `timber` and `pale`, the styles of nearly all windows, go from 0.1 to 2.1 m with a rail at 0.9 m:
 that is assumed from the few that photographs show. So are the ceiling of the curved rooms (3.0 m), the
@@ -1373,8 +1376,8 @@ In December 2026 most lamps were set on the survey's points or on the foot of th
 - The Rotary Pavilion's roof is 8.7 by 9.7 m from the aerial photo of 2026, set where the survey has it, as a roof leans in an
   aerial photo. From the survey the roof is 5.4 m up on the west, 5.2 m where it is lowest and 6.4 m on the east, and the
   two columns go through it to 10.2 m. The columns are good to about 0.5 m; the braces, beams and rods are by eye.
-- The arbour over the brick walk is 2.9 m high by the survey, the rest of it by eye. The sculpture behind it is about
-  3.2 m, judged from its shadow, and only its rough shape is drawn.
+- The arbour over the brick walk and the sculpture behind it were measured in photographs in January 2027: stone piers of 0.73 m, posts 1.1 m off the
+  middle and beams that bend from 2.76 m down to 2.57 m, and a pedestal of 1.15 m with the top of the sculpture at 2.75 m. Only its rough shape is drawn.
 - `campus-gardens.json` has the low things of the gardens: see "What the gardens hold".
 - `outdoor-seats.json` has fourteen benches and eight tables, and `benches.ts` builds them. One bench carries advertising
   by the bus shelter. Another, of dark slats, is at the east end of the terrace by the Dining Hall with its back to
@@ -1724,7 +1727,9 @@ December 2026; those of 16 and 18 had been about 7 m off.
 **The Agora, Winter Garden, Dining Hall and the Library's south side** (`outside/student-services.json`) were measured in the same survey and
 in street photos. The heights are in metres above Floor 1.
 
-- The two pyramids top out at 9.95 on a stone foot to about 5.2. The drawing's low tents are cut out.
+- The two pyramids have a square foot of 3.64 m and rise to a level ridge 1.64 m long at 9.95, 0.52 m off their middle, under a folded metal
+  cap from 9.46. The glass starts at 4.95 on a sloped stone plinth. Five photographs solved together give that. The drawing's low tents are cut out.
+  The red pipes beside them are drawn as in photographs of 2026, bent over. An older photograph has them another way.
 - Dining Hall tower: roof 15.4, vent 16.8, radius 3.0. Its balcony is at 12.3, set by eye in the photos; the survey says about 13.2. The four
   stepped roofs are at about 12.1, 9.6, 7.7 and 5.9 beside the tower.
 - Winter Garden: ridge 11.2, eave 8.4, skylight 11.6, flues 14.2. Glazed walk to the Library: 6.95 at its west eave, rising to about 9.5.
@@ -1775,6 +1780,9 @@ in street photos. The heights are in metres above Floor 1.
 
 **Weller Library.** The west front has its own group (`05-west`): block end walls, the recessed glass between them, the
 porch roof and the round roof edge. The long roof strips follow the curve (`05-vault`).
+The north end has a recess with glass from the ground to the curved roof, 7.9 m wide (`05-north-glass`), measured in photographs of the north court.
+Its group cuts the drawing's three rows of windows there.
+The library's hall had glass doors on Floor 1. Photographs of December 2026 show an open front with a carpet, so none are drawn.
 `05-walls` has the outside walls: it cuts the drawing's stepped pieces and puts straight walls in their place. The pink
 panels are only on the top floor's east front and its corners, and the edges from 5 to 16.9 m are block.
 
@@ -1961,6 +1969,8 @@ for 14 and 775.45 m for 11:
   0.589 apart; 56 were counted and the last 18 go on at the same step. Only their ends are built, as the middle is inside. The wall
   under its low side was not seen, and the ducts on the roof are roughly right.
 - 10's wings have curved roofs of height 22.23 - 0.0165u², with beams about 6 apart. The V roof's valley is at 20.31 and its edges at 22.04.
+- 10's north entrance has a white-framed glass tower up to a white band at 16.57 to 17.6, and a pergola of four cross beams before it. One
+  photograph gives its posts and bars to about 0.2 m.
 - 10's steel shows outside as inside, in the same dark red (`oxide-steel`): seven tall columns and a braced frame at 17.3 before the big
   glass front, crossed beams under the V roof, curved beams and bars that run on past the roofs. The white frame round the front glass and
   the pale posts up the long walls are steel too. Simple has the main columns and beams only. The outer columns stand about 5 m before the glass
@@ -2349,8 +2359,9 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | Bentley Centre (`room-07-172`, `ceiling-room-07-172`)                                                               | 30 photographs of the room laid on the building plan: carpet, columns and their counters, stone piers, timber beams and arches, the vaulted bays and their lamps, screen, and the windows to the hallway with their bars. Mostly good to 0.1 m                                                                                                                                                                                                                                                                                                                                                   | The two southern bays repeat the northern ones, as one photograph from further off shows. The colour and height of the south doors, which are on the plan only. The fourth column has no counter, because a path crosses there              |
 | Multi Purpose Hall 05-123 (`room-05-123`, `ceiling-room-05-123`)                                                    | Three photographs of January 2026, solved together on the plan's walls and the grid of ceiling tiles: orange-brown boards, warm walls with a wood strip and rail, pier, round column, white boards, screen, door, two frames, the carved panels (plain here), ceiling at 3.19 m with its lamps. Good to about 0.05 m                                                                                                                                                                                                                                                                             | Everything south of the doors to the hall, one lamp, the exact height of the rail. The hatch to 05-124 is cut by the photo's edge and left out. One photo has the wall end by the hall doors 0.2 m shorter than the plan; the plan is kept  |
 | Building 06, Floors 2 and 3 (`hallways-06`)                                                                         | Photographs laid on the drawing: carpets, linoleum of the lobbies, blue wall                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | The border and far end of the lobby by the outer doors; the strip where the carpets of Floor 3 meet                                                                                                                                         |
-| Building 10 atrium                                                                                                  | Seven photographs, for the columns, beams, braces, gallery railings, all four sides, lift towers, coffee shop, lamps and the animals                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Braces by the south glass. The moose calf and the tops of the upper frames are read to about 0.3 m                                                                                                                                          |
-| Building 08, link hall at the north end (`link-hall-08`)                                                            | One photograph, good to about 0.7 m along the hall, for the columns, struts, glass wall, curb and railing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Upper ends of the struts (0.5 m), the beams under the roof, the white casing                                                                                                                                                                |
+| Building 10 atrium                                                                                                  | Seven photographs, and three more fitted to them in January 2027, for the columns, beams, braces, gallery railings, all four sides, lift towers, coffee shop, lamps and the animals                                                                                                                                                                                                                                                                                                                                                                                                              | Braces by the south glass. The moose calf and the tops of the upper frames are read to about 0.3 m                                                                                                                                          |
+| Library atrium, Floors 2 to 4 (`library-atrium`), only in the walk                                                  | Photographs fitted together in January 2027 (1 pixel in 600), for the white bands, glazed galleries, round columns, wooden cross braces at both ends, curved beams, struts, glass roof, stair and the name                                                                                                                                                                                                                                                                                                                                                                                       | The rods of the lamps, and the braces' steel ends. The gallery at the north-west is less exact                                                                                                                                              |
+| Building 08, link hall at the north end (`link-hall-08`)                                                            | One photograph, good to about 0.7 m along the hall, for the columns, struts, glass wall and curb; two from the head of the stair for its solid sides, the glass railing with a wooden handrail and the board ceiling                                                                                                                                                                                                                                                                                                                                                                             | Upper ends of the struts (0.5 m), the beams under the roof, the white casing, the slope of the boards                                                                                                                                       |
 | Sport Centre field house (`field-house`)                                                                            | Two photographs, good to about 0.3 m, for the birch wall, its windows and bays, the north wall and its pads                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Height of the mats on the north wall                                                                                                                                                                                                        |
 | Student Street (07-141)                                                                                             | Six photographs with cameras fitted to the drawing, for the stone piers, arches, high windows, struts, board roof, skylight strip, fronts, band wall, lamps and slate bands                                                                                                                                                                                                                                                                                                                                                                                                                      | The west side stands 0.36 m further west than the photographs say, on the drawing's own piers. The shape of the plywood between the skylights, the number and spacing of the cloths, two posts of the west fronts, both ends to about 0.8 m |
 | Ceilings of the Building 07 hallways (07-203)                                                                       | 60 photographs of December 2026 with solved cameras, laid flat on the ceiling: the edges, wide and thin joints and round lamps                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Height 3.3 m. The strips run parallel to the walls, and the photos lean up to 0.2 m to either side of them. Two stretches that no photo looks up at follow the piers                                                                        |
@@ -2429,7 +2440,7 @@ Places where photographs and the indoor drawings differ, not corrected here:
 | Building 07, Floor 1 hall | Timber and glass shop fronts; two or three more round columns by Enrolment Services | Plain walls; those columns are missing      |
 | Winter Garden seats       | 6 rises of 0.5 m                                                                    | 7 in the simple look, 6 in Real materials   |
 
-Not drawn, because no photograph lets us measure them: the inside of the Agora, the lounge 07-178, the library atrium,
+Not drawn, because no photograph lets us measure them: the inside of the Agora, the lounge 07-178
 and furniture. The Winter Garden, Student Street and the hallways 07-203 have their ceilings, which show only from below.
 The other halls leave theirs out. The map draws a hall only when something of it is within 1.7 m of the floor (`stands` in
 `hallMesh.ts`). A ceiling, or a wall over an opening, hangs from walls that the map cuts, so it would float over the rooms.
@@ -3143,8 +3154,8 @@ door panels and published walking paths. Check 617–636 on site before
 moving it. The 2020 sheet shows a wall where 05-140B now appears open.
 Both clients use the same footprint for drawing and selection. Field
 bundles the same file through Metro. The first-person view draws the banks with doors
-([lockers.md](lockers.md)). Two doors over each other are assumed, and they
-keep the map's orange because no photograph shows their colour.
+([lockers.md](lockers.md)). Two doors over each other are assumed. In the walk those of Building 05 are teal, as photographs
+show them (`teal-locker`); those of Building 07 keep the map's orange because no photograph shows their colour.
 
 ### Library and Building 09 lower floors
 

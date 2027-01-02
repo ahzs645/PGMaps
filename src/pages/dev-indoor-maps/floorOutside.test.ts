@@ -61,6 +61,11 @@ const tents = [
   [18.656, 92.287],
   [27.248, 94.783],
 ]
+/** The middle of each pyramid's ridge. The west one stands 1.5 m from the tent it replaced. */
+const ridges = [
+  [17.513, 92.572],
+  [26.849, 95.297],
+]
 
 describe.each(['simple', 'real'] as const)('the outside of an open floor, %s', (look) => {
   const now = (floor: Floor) => withOutsideNow(load(floor), floor, exterior, outsideOf('main'), look)
@@ -69,8 +74,9 @@ describe.each(['simple', 'real'] as const)('the outside of an open floor, %s', (
     const { drawing } = now('2')
     for (const [x, z] of tents) {
       expect(topAt(load('2'), x, z)).toBeCloseTo(7.2, 1)
-      expect(topAt(drawing, x, z)).toBeGreaterThan(8.2)
+      expect(topAt(drawing, x, z)).toBeGreaterThan(7.4)
     }
+    for (const [x, z] of ridges) expect(topAt(drawing, x, z)).toBeCloseTo(9.95, 1)
   })
 
   it('hangs no window on Floor 2 whose wall it leaves out', () => {
